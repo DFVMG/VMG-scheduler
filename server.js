@@ -11,11 +11,12 @@ const os = require('os');
 
 const PORT = Number(process.env.PORT) || 8080;
 const ROOT = __dirname;
-const DATA_DIR = path.join(ROOT, 'data');
+// The Mac app keeps its data in the user's Library folder (VMG_DATA); otherwise it sits next to this file.
+const DATA_DIR = process.env.VMG_DATA ? path.resolve(process.env.VMG_DATA) : path.join(ROOT, 'data');
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(ROOT, 'public');
-const APP_VERSION = '2026-12-07.2';
+const APP_VERSION = '2026-12-08.2';
 const MAX_UPLOAD = 1024 * 1024 * 1024; // 1 GB per file
 
 fs.mkdirSync(MEDIA_DIR, { recursive: true });
@@ -34,6 +35,8 @@ function checkPassword(pw, user) {
   return crypto.timingSafeEqual(Buffer.from(hash, 'hex'), Buffer.from(user.hash, 'hex'));
 }
 
+// The 10 fonts offered on Appearance. All are free web fonts, so every computer shows them the same.
+const FONTS = ['Nunito', 'Roboto', 'Open Sans', 'Lato', 'Montserrat', 'Poppins', 'Inter', 'Oswald', 'Raleway', 'Merriweather'];
 const DEFAULT_THEME = { btn: '#1f2a44', acc: '#d32f2f', btnText: '#ffffff', titleColor: '#d32f2f', font: 'Nunito', logoTop: 'VETERAN', logoBottom: 'MEDIA GROUP' };
 
 function seed() {
@@ -146,7 +149,9 @@ function serveFile(req, res, file, cache = 'no-cache') {
 function activeItems(sign) {
   const d = new Date();
   const today = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); // local date
-  const scheduled = (sign.schedules || []).filter(s => s.start <= today && today <= s.end);
+  const now = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  // A schedule with times runs only between its start and finish on each of its days.
+  const scheduled = (sign.schedules || []).filter(s => s.start <= today && today <= s.end && (!s.startTime || (now >= s.startTime && now < s.endTime)));
   const list = scheduled.length ? scheduled : (sign.playlist || []).filter(i => !i.paused);
   return list.map(i => {
     const m = db.media.find(x => x.id === i.mediaId);
@@ -259,11 +264,20 @@ async function handle(req, res) {
       sign.rev = (sign.rev || 0) + 1; save();
       return send(res, 200, sign);
     }
-    if (sub === '/schedules' && method === 'POST') {
+    if (sub === '/schedules' && (method === 'POST' || (method === 'PUT' && m[3]))) {
       const b = await readJSON(req);
       const okDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
       if (!db.media.some(x => x.id === b.mediaId) || !okDate(b.start) || !okDate(b.end) || b.end < b.start) return send(res, 400, { error: 'Pick media and a valid start and end date.' });
-      sign.schedules.push({ id: id(), mediaId: b.mediaId, start: b.start, end: b.end, duration: Math.max(1, Math.min(3600, Number(b.duration) || 8)) });
+      const okTime = t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t || '');
+      const from = okTime(b.startTime) ? b.startTime : null, to = okTime(b.endTime) ? b.endTime : null;
+      if ((b.startTime || b.endTime) && (!from || !to)) return send(res, 400, { error: 'Enter both a start and a finish time, like 9:00 AM.' });
+      if (from && to && to <= from) return send(res, 400, { error: 'The finish time needs to be after the start time.' });
+      const fields = { mediaId: b.mediaId, start: b.start, end: b.end, startTime: from, endTime: to, duration: Math.max(1, Math.min(3600, Number(b.duration) || 8)) };
+      if (method === 'PUT') {
+        const old = sign.schedules.find(s => s.id === m[3]);
+        if (!old) return send(res, 404, { error: 'That clip is no longer on the calendar.' });
+        Object.assign(old, fields);
+      } else sign.schedules.push({ id: id(), ...fields });
       sign.rev = (sign.rev || 0) + 1; save();
       return send(res, 200, sign);
     }
@@ -322,6 +336,16 @@ async function handle(req, res) {
     const b = await readJSON(req);
     const f = { id: id(), name: str(b.name, 60) || 'New folder' };
     db.folders.push(f); save(); return send(res, 200, f);
+  }
+  if ((m = /^\/api\/folders\/([a-f0-9]+)$/.exec(p)) && method === 'PATCH') {
+    const fo = db.folders.find(f => f.id === m[1]);
+    if (!fo) return send(res, 404, { error: 'That folder no longer exists.' });
+    if (fo.name.toLowerCase() === 'home') return send(res, 400, { error: 'Home is the main folder and can’t be renamed.' });
+    const name = str((await readJSON(req)).name, 60);
+    if (!name) return send(res, 400, { error: 'Type a name for the folder.' });
+    if (name.toLowerCase() === 'home') return send(res, 400, { error: 'Home is already the main folder. Choose another name.' });
+    if (db.folders.some(f => f.id !== fo.id && f.name.toLowerCase() === name.toLowerCase())) return send(res, 400, { error: 'There’s already a folder called "' + name + '".' });
+    fo.name = name; save(); return send(res, 200, fo);
   }
   if ((m = /^\/api\/folders\/([a-f0-9]+)$/.exec(p)) && method === 'DELETE') {
     const fo = db.folders.find(f => f.id === m[1]);
@@ -382,7 +406,7 @@ async function handle(req, res) {
     db.theme = {
       btn: hex(b.btn) || DEFAULT_THEME.btn, acc: hex(b.acc) || DEFAULT_THEME.acc, btnText: hex(b.btnText) || DEFAULT_THEME.btnText,
       titleColor: hex(b.titleColor) || DEFAULT_THEME.titleColor,
-      font: ['Nunito', 'Arial', 'Georgia', 'Verdana'].includes(b.font) ? b.font : 'Nunito',
+      font: FONTS.includes(b.font) ? b.font : 'Nunito',
       logoTop: str(b.logoTop, 30) || DEFAULT_THEME.logoTop, logoBottom: str(b.logoBottom, 40),
       logoFile: db.theme.logoFile || null,
     };
@@ -426,6 +450,12 @@ function lanAddresses() {
   const addrs = [];
   for (const list of Object.values(os.networkInterfaces())) for (const a of list || []) if (a.family === 'IPv4' && !a.internal) addrs.push(a.address);
   return addrs;
+}
+
+// Started by the Mac app: stop when the app stops, so no copy is left running in the background.
+if (process.env.VMG_PARENT_PID) {
+  const parent = Number(process.env.VMG_PARENT_PID);
+  setInterval(() => { try { process.kill(parent, 0); } catch (e) { process.exit(0); } }, 3000).unref();
 }
 
 server.on('error', e => {
