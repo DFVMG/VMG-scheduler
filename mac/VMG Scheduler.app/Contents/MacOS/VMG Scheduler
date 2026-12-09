@@ -1,0 +1,129 @@
+#!/bin/bash
+# VMG Scheduler for Mac: starts the scheduler, opens it in its own window,
+# and keeps it running for your BrightSign players until you choose Quit.
+
+APP_NAME="VMG Scheduler"
+PORT=8080
+URL="http://localhost:$PORT"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+APP_DIR="$(cd "$HERE/../Resources/app" && pwd)"
+ICON="$(cd "$HERE/../Resources" && pwd)/AppIcon.icns"
+DATA="$HOME/Library/Application Support/VMG Scheduler"
+LOG="$DATA/vmg-scheduler.log"
+mkdir -p "$DATA"
+
+say_box() { # message, buttons (AppleScript list), default button
+  /usr/bin/osascript - "$1" "$2" "$3" "$ICON" <<'OSA' 2>/dev/null
+on run argv
+  set msg to item 1 of argv
+  set btns to run script ("{" & item 2 of argv & "}")
+  set iconFile to POSIX file (item 4 of argv)
+  try
+    set r to display dialog msg buttons btns default button (item 3 of argv) with title "VMG Scheduler" with icon iconFile
+    return button returned of r
+  on error
+    return ""
+  end try
+end run
+OSA
+}
+
+# ---- find Node.js (Homebrew, the nodejs.org installer, nvm, Volta) ----
+export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.volta/bin:$PATH"
+NODE="$(command -v node 2>/dev/null)"
+if [ -z "$NODE" ]; then
+  for d in "$HOME"/.nvm/versions/node/*/bin; do [ -x "$d/node" ] && NODE="$d/node"; done
+fi
+if [ -z "$NODE" ]; then NODE="$(/bin/zsh -lc 'command -v node' 2>/dev/null)"; fi
+if [ -z "$NODE" ] || [ ! -x "$NODE" ]; then
+  ans=$(say_box "VMG Scheduler needs Node.js, a free program from nodejs.org.
+
+Install the LTS version, then open VMG Scheduler again." '"Close", "Go to nodejs.org"' "Go to nodejs.org")
+  [ "$ans" = "Go to nodejs.org" ] && open "https://nodejs.org"
+  exit 1
+fi
+
+# ---- open the scheduler in its own app-style window ----
+open_window() {
+  for b in "Google Chrome" "Microsoft Edge" "Brave Browser" "Chromium"; do
+    if open -Ra "$b" >/dev/null 2>&1; then open -na "$b" --args --app="$URL" --new-window; return; fi
+  done
+  open "$URL"   # no Chrome-style browser: use the default browser
+}
+running() { curl -fs --max-time 2 "$URL/api/version" >/dev/null 2>&1; }
+
+# Already running (this app, or a copy started from Terminal)? Just show it.
+if running; then
+  open_window
+  say_box "VMG Scheduler is already running on this Mac, so it was opened for you.
+
+If you started it from a Terminal window, that copy uses the clips and signs in its own folder. Close that Terminal window and open this app again to use the app's copy instead." '"OK"' "OK" >/dev/null
+  exit 0
+fi
+
+# ---- first run: offer to bring in an earlier test folder's clips and signs ----
+if [ ! -f "$DATA/db.json" ]; then
+  ans=$(say_box "Welcome to VMG Scheduler.
+
+Have you been testing with the VMG Scheduler folder? You can bring its clips, signs, calendar and settings into this app. The folder itself isn't changed." '"Start Fresh", "Choose Folder…"' "Choose Folder…")
+  if [ "$ans" = "Choose Folder…" ]; then
+    src=$(/usr/bin/osascript -e 'try' -e 'POSIX path of (choose folder with prompt "Choose your VMG Scheduler folder (the one with the data folder inside):")' -e 'end try' 2>/dev/null)
+    src="${src%/}"
+    if [ -n "$src" ]; then
+      if [ -f "$src/data/db.json" ]; then from="$src/data"; elif [ -f "$src/db.json" ]; then from="$src"; else from=""; fi
+      if [ -n "$from" ]; then
+        /usr/bin/ditto "$from" "$DATA"
+        say_box "Done. Your clips, signs and settings are in the app now." '"OK"' "OK" >/dev/null
+      else
+        say_box "That folder doesn't have VMG Scheduler data in it, so the app is starting fresh. You can still upload clips in the Media Library." '"OK"' "OK" >/dev/null
+      fi
+    fi
+  fi
+fi
+
+# ---- start the scheduler ----
+cd "$APP_DIR" || exit 1
+VMG_DATA="$DATA" VMG_PARENT_PID=$$ PORT=$PORT "$NODE" server.js >>"$LOG" 2>&1 &
+SERVER=$!
+trap 'kill $SERVER 2>/dev/null' EXIT
+trap 'exit 0' TERM INT HUP
+
+for i in $(seq 1 60); do running && break; kill -0 $SERVER 2>/dev/null || break; sleep 0.25; done
+if ! running; then
+  last=$(tail -n 6 "$LOG" 2>/dev/null)
+  say_box "VMG Scheduler couldn't start.
+
+$last" '"Close"' "Close" >/dev/null
+  exit 1
+fi
+open_window
+
+# ---- stay open: a small control box, until Quit ----
+while kill -0 $SERVER 2>/dev/null; do
+  ip=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null)
+  players=""
+  [ -n "$ip" ] && players="
+BrightSign players use:  http://$ip:$PORT"
+  ans=$(say_box "VMG Scheduler is running.
+
+On this Mac:  $URL$players
+
+Keep it running so your signs keep getting their schedules. Quitting stops updates to the signs." '"Quit VMG Scheduler", "Open Window"' "Open Window")
+  case "$ans" in
+    "Open Window") open_window ;;
+    "Quit VMG Scheduler")
+      ok=$(say_box "Quit VMG Scheduler?
+
+Your signs won't get new schedules or clips until you open the app again." '"Cancel", "Quit"' "Cancel")
+      [ "$ok" = "Quit" ] && exit 0 ;;
+    *) sleep 1 ;;
+  esac
+done
+
+last=$(tail -n 6 "$LOG" 2>/dev/null)
+say_box "VMG Scheduler stopped unexpectedly.
+
+$last
+
+Open the app again to restart it." '"Close"' "Close" >/dev/null
+exit 1
