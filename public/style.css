@@ -434,3 +434,4 @@ h2 .h2note { font-size:14px; font-weight:400; color:#6b7280; margin-left:10px; l
 .nooutchip svg { width:16px; height:16px; }
 .nooutchip b { font-size:12px; }
 .nooutchip small { font-size:11px; }
+.cal .noout b { font-style:normal; font-weight:800; letter-spacing:.3px; margin-right:2px; }
