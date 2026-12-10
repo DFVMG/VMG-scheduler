@@ -121,6 +121,7 @@ function refresh() { return load().then(render).catch(function (e) { if (S.me) f
 
 // ---------- icons ----------
 var I = {
+  warn: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></svg>',
   play: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>',
   trash: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>',
@@ -527,6 +528,8 @@ function calendar(id) {
   function iso(d) { var z = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return z.toISOString().slice(0, 10); }
   if (calPanel && calPanel.sign !== s.id) calPanel = null;
   var panelOpen = !!calPanel;
+  // Nothing in the sign's playlist: on days (or hours) with no scheduled clip, the sign shows nothing
+  var noOut = !(s.playlist || []).some(function (i) { return !i.paused && media(i.mediaId); });
   var weeks = '';
   var d = new Date(start);
   for (var w = 0; w < 6; w++) {
@@ -535,6 +538,7 @@ function calendar(id) {
       var day = iso(d);
       var evs = s.schedules.filter(function (x) { return x.start <= day && day <= x.end; }).map(function (x) { var m = media(x.mediaId), tm = x.startTime ? time12(x.startTime) + '–' + time12(x.endTime) + ' ' : ''; return '<div class="ev" role="button" tabindex="0" data-sched="' + x.id + '" title="' + esc(tm + (m ? m.name : '')) + ' (click for options)">' + (tm ? '<b>' + esc(tm) + '</b>' : '') + esc(m ? m.name : 'Missing media') + '</div>'; }).join('');
       var picked = panelOpen && day >= calPanel.a && day <= calPanel.b;
+      if (noOut && !s.schedules.some(function (x) { return x.start <= day && day <= x.end && !x.startTime; })) evs += '<div class="noout">No playlist output</div>';
       cells += '<div class="day' + (d.getMonth() !== base.getMonth() ? ' out' : '') + (day === todayIso ? ' today' : '') + (picked ? ' picked' : '') + '" data-date="' + day + '" title="Double-click to schedule a clip"><span class="n">' + d.getDate() + '</span>' + evs + '</div>';
       d.setDate(d.getDate() + 1);
     }
@@ -566,7 +570,9 @@ function calendar(id) {
       '<p id="spErr" class="sperr" role="alert"></p><button type="button" class="b big" id="spPreview">' + I.play + 'PREVIEW</button><button type="button" class="b danger big" id="spAdd">' + (P.edit ? I.check + 'SAVE CHANGES' : I.plus + 'ADD TO CALENDAR') + '</button>' : '<p class="muted">Upload media first in the <a href="#/media">Media Library</a>.</p>') + '</aside>';
   }
   app.innerHTML = page('Calendar', '/ ' + esc(s.name),
-    '<section class="card"><div class="row" style="margin-bottom:12px"><label class="signpick">' + I.screen + '<span>SIGN</span><select id="pick" aria-label="Choose which sign\'s calendar to show">' + opts + '</select></label><span class="spacer"></span>' +
+    '<section class="card"><div class="row" style="margin-bottom:12px"><label class="signpick">' + I.screen + '<span>SIGN</span><select id="pick" aria-label="Choose which sign\'s calendar to show">' + opts + '</select></label>' +
+    (noOut ? '<a class="nooutchip" href="#/sign/' + s.id + '" title="Open ' + esc(s.name) + '\'s playlist to add clips">' + I.warn + '<span><b>NO PLAYLIST OUTPUT</b><small>' + esc(s.name) + '\'s playlist is empty. Add clips</small></span></a>' : '') +
+    '<span class="spacer"></span>' +
     '<h2 style="margin:0;font-size:24px;font-weight:700">' + esc(monthName) + '</h2><span class="spacer"></span>' +
     '<button type="button" class="b plain" id="today">today</button><button type="button" class="b sq" id="prev" aria-label="Previous month" style="width:40px;min-height:40px">' + I.left + '</button><button type="button" class="b sq" id="next" aria-label="Next month" style="width:40px;min-height:40px">' + I.right + '</button></div>' +
     '<div class="tbl"><div class="cal"><div class="dows">' + ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(function (x) { return '<div>' + x + '</div>'; }).join('') + '</div>' + weeks + '</div></div></section>' +
