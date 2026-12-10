@@ -529,7 +529,7 @@ function calendar(id) {
   if (calPanel && calPanel.sign !== s.id) calPanel = null;
   var panelOpen = !!calPanel;
   // Nothing in the sign's playlist: on days (or hours) with no scheduled clip, the sign shows nothing
-  var noOut = !(s.playlist || []).some(function (i) { return !i.paused && media(i.mediaId); });
+  var liveCount = (s.playlist || []).filter(function (i) { return !i.paused && media(i.mediaId); }).length, noOut = !liveCount;
   var weeks = '';
   var d = new Date(start);
   for (var w = 0; w < 6; w++) {
@@ -538,7 +538,9 @@ function calendar(id) {
       var day = iso(d);
       var evs = s.schedules.filter(function (x) { return x.start <= day && day <= x.end; }).map(function (x) { var m = media(x.mediaId), tm = x.startTime ? time12(x.startTime) + '–' + time12(x.endTime) + ' ' : ''; return '<div class="ev" role="button" tabindex="0" data-sched="' + x.id + '" title="' + esc(tm + (m ? m.name : '')) + ' (click for options)">' + (tm ? '<b>' + esc(tm) + '</b>' : '') + esc(m ? m.name : 'Missing media') + '</div>'; }).join('');
       var picked = panelOpen && day >= calPanel.a && day <= calPanel.b;
-      if (noOut && !s.schedules.some(function (x) { return x.start <= day && day <= x.end && !x.startTime; })) evs += '<div class="noout" title="' + esc(s.name) + ': no playlist output"><b>' + esc(s.name) + '</b> No playlist output</div>';
+      if (!s.schedules.some(function (x) { return x.start <= day && day <= x.end && !x.startTime; })) evs += noOut
+        ? '<div class="noout" title="' + esc(s.name) + ': no playlist output"><b>' + esc(s.name) + '</b> No playlist output</div>'
+        : '<div class="noout onair" title="' + esc(s.name) + ': active playlist"><b>' + esc(s.name) + '</b> Active playlist</div>';
       cells += '<div class="day' + (d.getMonth() !== base.getMonth() ? ' out' : '') + (day === todayIso ? ' today' : '') + (picked ? ' picked' : '') + '" data-date="' + day + '" title="Double-click to schedule a clip"><span class="n">' + d.getDate() + '</span>' + evs + '</div>';
       d.setDate(d.getDate() + 1);
     }
@@ -571,7 +573,8 @@ function calendar(id) {
   }
   app.innerHTML = page('Calendar', '/ ' + esc(s.name),
     '<section class="card"><div class="row" style="margin-bottom:12px"><label class="signpick">' + I.screen + '<span>SIGN</span><select id="pick" aria-label="Choose which sign\'s calendar to show">' + opts + '</select></label>' +
-    (noOut ? '<a class="nooutchip" href="#/sign/' + s.id + '" title="Open ' + esc(s.name) + '\'s playlist to add clips">' + I.warn + '<span><b>' + esc(s.name) + ' · NO PLAYLIST OUTPUT</b><small>Its playlist is empty. Add clips</small></span></a>' : '') +
+    (noOut ? '<a class="nooutchip" href="#/sign/' + s.id + '" title="Open ' + esc(s.name) + '\'s playlist to add clips">' + I.warn + '<span><b>' + esc(s.name) + ' · NO PLAYLIST OUTPUT</b><small>Its playlist is empty. Add clips</small></span></a>' :
+      '<a class="nooutchip onair" href="#/sign/' + s.id + '" title="Open ' + esc(s.name) + '\'s playlist">' + I.check + '<span><b>' + esc(s.name) + ' · ACTIVE PLAYLIST</b><small>' + liveCount + (liveCount === 1 ? ' clip' : ' clips') + ' playing. View playlist</small></span></a>') +
     '<span class="spacer"></span>' +
     '<h2 style="margin:0;font-size:24px;font-weight:700">' + esc(monthName) + '</h2><span class="spacer"></span>' +
     '<button type="button" class="b plain" id="today">today</button><button type="button" class="b sq" id="prev" aria-label="Previous month" style="width:40px;min-height:40px">' + I.left + '</button><button type="button" class="b sq" id="next" aria-label="Next month" style="width:40px;min-height:40px">' + I.right + '</button></div>' +
