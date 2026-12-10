@@ -22,7 +22,7 @@
     var d = document.getElementById('debug');
     d.style.display = 'block';
     d.textContent = 'items: ' + items.length + '   showing: ' + (index + 1) + '\nversion: ' + version +
-      '\nserver: ' + (online ? 'online' : 'OFFLINE, playing saved content') + '\nlast check: ' + (lastOk ? lastOk.toLocaleTimeString() : '-');
+      '\narea: 0,0 to ' + document.getElementById('stage').offsetWidth + ' x ' + document.getElementById('stage').offsetHeight + '\nserver: ' + (online ? 'online' : 'OFFLINE, playing saved content') + '\nlast check: ' + (lastOk ? lastOk.toLocaleTimeString() : '-');
   }
 
   function showEmpty(name) {
@@ -77,6 +77,10 @@
     version = key;
     items = cfg.items || [];
     document.title = (cfg.name || 'Sign') + ' – VMG Player';
+    // The sign's area: from pixel (0, 0) at the upper left, the sign's own width and height.
+    var stage = document.getElementById('stage');
+    if (cfg.width > 0 && cfg.height > 0) { stage.style.width = cfg.width + 'px'; stage.style.height = cfg.height + 'px'; }
+    if (showDebug) stage.className = 'outline';
     if (!items.length) { clearTimeout(timer); showEmpty(cfg.name); debug(); return; }
     if (restart || index === -1) { index = -1; next(); }
   }

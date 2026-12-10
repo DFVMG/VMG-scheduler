@@ -4,5 +4,5 @@ data/
 node_modules/
 *.log
 
-# Mac app: the scheduler files are copied in when packaging
-mac/VMG Scheduler.app/Contents/Resources/app/
+# test data from the example apps
+examples/*/data/

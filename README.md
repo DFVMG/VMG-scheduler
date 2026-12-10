@@ -18,7 +18,8 @@ To update: close the Terminal window running the app first, replace the files, k
 
 1. Open a sign's playlist page and press **COPY** under "Player address for this sign". It looks like `http://192.168.x.x:8080/player/<token>`.
 2. In BrightAuthor:connected or BSN.cloud, make a presentation with one full-screen HTML5 widget set to that address, and publish it to the player.
-3. The player checks for changes every 10 seconds and keeps showing its last content if the computer goes offline. Add `?debug=1` to the address to see status on screen.
+3. The sign's area starts at the display's upper-left pixel (0, 0) and is the sign's Playlist Dimensions. Each clip is scaled to that width, and its height follows its own shape.
+4. The player checks for changes every 10 seconds and keeps showing its last content if the computer goes offline. Add `?debug=1` to the address to see status on screen and a dashed outline around the sign's area.
 
 The player must be on the same network as the computer. Allow `node` through the Mac firewall and keep the computer awake.
 
@@ -36,12 +37,24 @@ The player must be on the same network as the computer. Allow `node` through the
 
 ## How it's built
 
-- `server.js`: plain Node.js (`http`, `fs`, `crypto`, `os`) with no dependencies. A JSON file database, scrypt password hashing, 12-hour cookie sessions, role checks on every change, and range requests for video. Uploaded files are named by random ID, and the logo is checked by its actual contents.
-- `public/app.js`, `public/style.css`, `public/index.html`: the admin app in plain JavaScript with no build step.
+VMG Scheduler is built from the **App Kit** in `kit/`: reusable pieces that other apps can use too. See `kit/README.md`.
+
+| Folder | What's in it |
+| --- | --- |
+| `kit/core/` | Web server, data file, file storage, sign-in sessions and roles, page frame, Quick Links and menu, buttons, pop-ups |
+| `kit/modules/users/` | Sign-in page and User Accounts |
+| `kit/modules/appearance/` | Logo, colors and fonts |
+| `kit/modules/media-library/` | Media Library page and clip preview |
+| `kit/modules/calendar/` | Calendar and Schedule a Clip, for any kind of target (here: signs) |
+| `server.js`, `public/` | What's only VMG: signs, the Dashboard, Playlists, each sign's playlist page, and the BrightSign player |
+| `examples/starter-app/` | The smallest app made from the kit, as a starting point for new apps |
+
+- Plain Node.js (`http`, `fs`, `crypto`, `os`) with no dependencies. A JSON file database, scrypt password hashing, 12-hour cookie sessions, role checks on every change, and range requests for video. Uploaded files are named by random ID, and the logo is checked by its actual contents.
+- The pages are plain JavaScript with no build step.
 - `public/player.html`, `public/player.js`: the full-screen player that BrightSigns load. Each sign's address uses a random 24-character token.
 
 ## Known limits of this test version
 
 - One computer only. For daily use it should move to a server with HTTPS and backups.
 - Player addresses don't need a login. Anyone with a sign's address can view what that sign shows, but nobody can change anything that way.
-- No automated tests yet.
+- No automated tests yet. Changes are checked by clicking through every page and comparing pictures.

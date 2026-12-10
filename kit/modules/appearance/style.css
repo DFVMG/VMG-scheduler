@@ -1,0 +1,9 @@
+/* Appearance module styles */
+.logoslot { height:64px; border:2px dashed #cbd5e1; border-radius:8px; background:#fff; display:flex; align-items:center; justify-content:center; padding:0 16px; }
+.fdd { position:relative; }
+.fddbtn { display:inline-flex; align-items:center; justify-content:space-between; gap:12px; min-width:190px; height:42px; padding:0 12px; border:1px solid #9ca3af; border-radius:6px; background:#fff; color:#1f2937; font-size:16px; font-weight:400; cursor:pointer; }
+.fddbtn:focus-visible, .fddlist:focus-visible { outline:3px solid #ef4444; outline-offset:2px; }
+.fddlist { position:absolute; right:0; top:46px; z-index:20; margin:0; padding:6px; list-style:none; width:240px; max-height:340px; overflow-y:auto; background:#fff; border:1px solid var(--line); border-radius:8px; box-shadow:0 10px 24px rgba(0,0,0,.16); }
+.fddlist li { padding:9px 12px; border-radius:6px; font-size:18px; font-weight:400; cursor:pointer; color:#1f2937; }
+.fddlist li.act { background:#f1f5f9; }
+.fddlist li[aria-selected=true] { background:var(--btn); color:var(--btnText); }
