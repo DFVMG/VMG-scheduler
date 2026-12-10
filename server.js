@@ -16,7 +16,7 @@ const DATA_DIR = process.env.VMG_DATA ? path.resolve(process.env.VMG_DATA) : pat
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(ROOT, 'public');
-const APP_VERSION = '2026-12-08.2';
+const APP_VERSION = '2026-12-09.1';
 const MAX_UPLOAD = 1024 * 1024 * 1024; // 1 GB per file
 
 fs.mkdirSync(MEDIA_DIR, { recursive: true });
@@ -66,6 +66,10 @@ let db;
 let saveTimer = null;
 try { db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); }
 catch { db = seed(); save(); console.log('Created a new data file with 8 signs and one admin login.'); }
+// Fill in any missing file sizes from the files themselves
+for (const m of db.media || []) {
+  if (!m.size) { try { m.size = fs.statSync(path.join(MEDIA_DIR, m.file)).size; } catch {} }
+}
 
 function save() {
   clearTimeout(saveTimer);

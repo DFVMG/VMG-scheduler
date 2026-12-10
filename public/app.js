@@ -5,7 +5,7 @@
 var S = { me: null, signs: [], media: [], folders: [], users: [], theme: {}, addresses: [] };
 var RANK = { 'Contributor': 1, 'Administrator': 2, 'Super-Admin': 3 };
 var app = document.getElementById('app');
-var APP_VERSION = '2026-12-08.2';
+var APP_VERSION = '2026-12-09.1';
 // If new files were unzipped while the old app was still running, the server is out of date: say so plainly.
 fetch('/api/version', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { if (j.version !== APP_VERSION) showRestart(); }).catch(function () {});
 function showRestart() {
@@ -28,6 +28,12 @@ function ago(iso) {
   if (d < 60) return 'just now'; if (d < 3600) return Math.floor(d / 60) + ' min ago';
   if (d < 86400) return Math.floor(d / 3600) + ' hours ago'; if (d < 86400 * 60) return Math.floor(d / 86400) + ' days ago';
   return new Date(iso).toLocaleDateString();
+}
+function fileSize(b) {
+  if (!b) return '–';
+  var u = ['bytes', 'KB', 'MB', 'GB'], i = 0;
+  while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
+  return (i === 0 ? b : b < 10 ? b.toFixed(1) : Math.round(b)) + ' ' + u[i];
 }
 function trt(sec) {
   sec = Math.round(sec); var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), x = sec % 60;
@@ -685,6 +691,7 @@ function mediaPage() {
       (isVid ? '<span class="bd trt" data-trt aria-label="Running time">--:--</span>' : '') + '</div>' +
       '<div class="info"><label class="inbox" title="Click to rename"><input data-name="' + m.id + '" value="' + esc(m.name) + '" maxlength="160" aria-label="Clip name">' + I.pencil + '</label>' +
       '<span>Resolution: ' + (m.width ? m.width + ' × ' + m.height : '–') + '</span>' +
+      '<span>File size: ' + fileSize(m.size) + '</span>' +
       '<div class="row" style="gap:8px;justify-content:space-between;flex-wrap:nowrap"><label class="row" style="gap:6px;color:#4b5563;flex-wrap:nowrap;flex:1;min-width:0" title="Folder"><svg width="18" height="14" viewBox="0 0 64 50" aria-hidden="true" style="flex:none"><path d="M4 6a3 3 0 0 1 3-3h17l6 6h27a3 3 0 0 1 3 3v32a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z" fill="#d99a2b"/><path d="M2 18a3 3 0 0 1 3-3h54a3 3 0 0 1 3 3l-2 26a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z" fill="#f5c04e"/></svg><select class="fsel" data-move="' + m.id + '" aria-label="Folder for ' + esc(m.name) + '">' + orderedFolders().map(function (f) { return '<option value="' + f.id + '"' + (f.id === m.folder ? ' selected' : '') + '>' + esc(f.name) + '</option>'; }).join('') + '</select></label><button type="button" class="b sm danger" data-del="' + m.id + '">' + I.x + 'Delete</button></div></div></div>';
   }).join('');
   app.innerHTML = page('Media Library', '',
