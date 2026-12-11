@@ -18,6 +18,9 @@ function paint() {
   var tip = ready() ? 'A new version is ready' : 'No new version right now';
   b.title = tip; b.setAttribute('aria-label', 'Update App: ' + tip);
 }
+// Opening or refreshing a page checks GitHub right away.
+var firstLook = true;
+K.onLoad(function () { if (!firstLook || !K.isAdmin()) return; firstLook = false; api('GET', '/api/update/status?fresh=1').then(function (u) { S.update = u; paint(); }).catch(function () {}); });
 setInterval(function () { if (K.isAdmin()) api('GET', '/api/update/status').then(function (u) { S.update = u; paint(); }).catch(function () {}); }, 5 * 60 * 1000);
 
 function box(html) {

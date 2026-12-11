@@ -100,7 +100,12 @@ module.exports = {
       setTimeout(quiet, 5000).unref(); setInterval(quiet, (o.every || 30) * 60 * 1000).unref();
     }
     app.state(user => (app.can(user, 'Administrator') ? { update: known } : {}));
-    app.route('GET', '/api/update/status', (req, res) => send(res, 200, known), { role: 'Administrator' });
+    // ?fresh=1 (sent when a page is opened or refreshed) checks GitHub now, unless it was checked in the last 30 seconds.
+    app.route('GET', '/api/update/status', async (req, res, c) => {
+      const stale = !known.checked || Date.now() - Date.parse(known.checked) > 30000;
+      if (repo && c.url.searchParams.get('fresh') === '1' && stale) await check().catch(() => {});
+      send(res, 200, known);
+    }, { role: 'Administrator' });
 
     app.route('GET', '/api/update', async (req, res) => {
       try {

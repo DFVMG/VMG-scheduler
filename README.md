@@ -12,7 +12,7 @@ It runs on one computer with Node.js and no other installs. Each sign gets its o
 
 The app saves everything in a `data/` folder next to these files (`data/db.json` and `data/media/`). That folder is ignored by Git and is never uploaded. Delete it to start fresh.
 
-To update: admins press **Update App** at the bottom of Quick Links; it turns red when a new version is out. It checks this GitHub repository for a newer version, shows what changed, installs it and restarts the app by itself (the start file runs the app through `kit/core/supervise.js`). Your `data/` folder is kept, and the files from before the update are saved in `data/update-backup`. If a new version fails to start, the previous one is put back automatically.
+To update: admins press **Update App** at the bottom of Quick Links; it turns red when a new version is out (refresh the page to check right away). It checks this GitHub repository for a newer version, shows what changed, installs it and restarts the app by itself (the start file runs the app through `kit/core/supervise.js`). Your `data/` folder is kept, and the files from before the update are saved in `data/update-backup`. If a new version fails to start, the previous one is put back automatically.
 
 ## Connect a BrightSign player
 

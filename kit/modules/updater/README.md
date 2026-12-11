@@ -1,6 +1,6 @@
 # Updater module
 
-An **Update App** button at the bottom of Quick Links (admins only). It is grey, and turns red when a new version is out (the app checks when it starts and every 30 minutes). It checks the app's GitHub repository for a newer
+An **Update App** button at the bottom of Quick Links (admins only). It is grey, and turns red when a new version is out (the app checks when it starts, every 30 minutes, and whenever a page is opened or refreshed). It checks the app's GitHub repository for a newer
 version, lists what changed, and with **UPDATE NOW** downloads it, installs it and restarts the app; the page reloads by
 itself. Clips, settings, users and everything else in the data folder are kept.
 
