@@ -28,7 +28,7 @@ The player must be on the same network as the computer. Allow `node` through the
 | Page | What it does |
 | --- | --- |
 | Dashboard | Sign buttons showing name, size, orientation and online status. The pencil renames a sign. Quick Links, plus **New Sign** for administrators. |
-| Sign playlist | Playlist Dimensions with a Landscape/Vertical toggle, then Queued Media: three clips per line, each with its queue position, running time, an 8-way move handle (drag or arrow keys) and Remove. The queue's total TRT is shown. Below is a Media Explorer with folders, then the player address and **Delete this sign**. |
+| Sign playlist | Playlist Dimensions with a Landscape/Vertical toggle, then Queued Media: three clips per line, each with its queue position, running time, an 8-way move handle (drag or arrow keys) and Remove. The queue's total TRT is shown. Below is a Media Explorer with folders, then the player address and **Delete this sign**. The **Notes** button (top right) opens notes, photos and videos for that sign. |
 | Playlists | Every sign with Edit, Schedule, Preview, Orientation (display only) and **SYNCH NOW**. |
 | Calendar | Month view per sign. Scheduled media replaces the regular playlist on those days. |
 | Media Library | Thumbnail cards with type and running-time labels, editable clip names, folder dropdown, drag onto folders to move, multi-select delete, and search across all folders. Home is the base folder and shows no clips. Uploads ask which folder to use, or make a new one. |
@@ -45,6 +45,7 @@ VMG Scheduler is built from the **App Kit** in `kit/`: reusable pieces that othe
 | `kit/modules/users/` | Sign-in page and User Accounts |
 | `kit/modules/appearance/` | Logo, colors and fonts |
 | `kit/modules/media-library/` | Media Library page and clip preview |
+| `kit/modules/notes/` | Notes, photos and videos for each sign |
 | `kit/modules/calendar/` | Calendar and Schedule a Clip, for any kind of target (here: signs) |
 | `server.js`, `public/` | What's only VMG: signs, the Dashboard, Playlists, each sign's playlist page, and the BrightSign player |
 | `examples/starter-app/` | The smallest app made from the kit, as a starting point for new apps |

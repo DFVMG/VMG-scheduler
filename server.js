@@ -6,10 +6,11 @@
 const path = require('path');
 const kit = require('./kit/core/server');
 const calendar = require('./kit/modules/calendar/server');
+const notes = require('./kit/modules/notes/server');
 
 const app = kit.createApp({
   name: 'VMG Scheduler',
-  version: '2026-12-09.3',
+  version: '2026-12-11.1',
   root: __dirname,
   // The Mac app keeps its data in the user's Library folder (VMG_DATA); otherwise it sits next to this file.
   dataDir: process.env.VMG_DATA || path.join(__dirname, 'data'),
@@ -36,6 +37,7 @@ app.use(require('./kit/modules/users/server'), { admin: { name: 'Veteran Admin',
 app.use(require('./kit/modules/appearance/server'), { defaults: { logoTop: 'VETERAN', logoBottom: 'MEDIA GROUP' } });
 app.use(require('./kit/modules/media-library/server'));
 app.use(calendar, { base: 'signs', targets: () => app.db.signs, changed: bump });
+app.use(notes, { base: 'signs', targets: () => app.db.signs });
 app.defaults({ signs: [], syncVersion: 1 });
 
 // A deleted clip comes off every playlist too.
@@ -96,7 +98,9 @@ app.route('PATCH', '/api/signs/:id', async (req, res, c) => {
 });
 app.route('DELETE', '/api/signs/:id', (req, res, c) => {
   const sign = findSign(res, c.params.id); if (!sign) return;
-  app.db.signs = app.db.signs.filter(s => s !== sign); app.save();
+  app.db.signs = app.db.signs.filter(s => s !== sign);
+  notes.removeFiles(app, sign); // its notes' photos and videos go too
+  app.save();
   return send(res, 200, { ok: true });
 }, { role: 'Administrator' });
 app.route('PUT', '/api/signs/:id/playlist', async (req, res, c) => {

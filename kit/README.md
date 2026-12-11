@@ -9,9 +9,10 @@ JavaScript: nothing to install besides Node.js 18+, and no build step.
 | **Users** | `modules/users/` | Sign-in page, Log Out, User Accounts page; roles Contributor < Administrator < Super-Admin |
 | **Appearance** | `modules/appearance/` | Logo (image or text), button / highlight / title colors, choice of 10 free fonts |
 | **Media Library** | `modules/media-library/` | Upload images and videos, folders (Home always there), search, rename, drag onto a folder to move, select and delete, clip preview |
+| **Notes** | `modules/notes/` | A Notes box per target: typed notes plus photos and videos, with a red dot on the Notes button when there are notes |
 | **Calendar** | `modules/calendar/` | Month calendar per target (sign, screen, room…), double-click a day to schedule clips for a run of days and times, click a clip to preview, edit or delete |
 
-Needs: Media Library needs Users. Calendar needs Users and Media Library.
+Needs: Media Library and Notes need Users. Calendar needs Users and Media Library.
 
 ## Start a new app
 

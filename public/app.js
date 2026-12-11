@@ -120,14 +120,14 @@ function editor(id) {
     '<button type="button" class="b tg' + (s.orientation === 'Vertical' ? ' plain' : '') + '" data-or="Landscape" aria-pressed="' + !(s.orientation === 'Vertical') + '"><i style="width:24px;height:15px"></i>LANDSCAPE</button>' +
     '<button type="button" class="b tg' + (s.orientation === 'Vertical' ? '' : ' plain') + '" data-or="Vertical" aria-pressed="' + (s.orientation === 'Vertical') + '"><i style="width:15px;height:24px"></i>VERTICAL</button>' +
     '</div></div></div></div><span class="spacer"></span>' +
-    '<div class="row" style="gap:12px"><a class="b sq" href="#/calendar/' + s.id + '" aria-label="Open calendar" title="Open calendar">' + I.cal + '</a>' +
+    '<div class="row" style="gap:12px">' + K.notes.button(s) + '<a class="b sq" href="#/calendar/' + s.id + '" aria-label="Open calendar" title="Open calendar">' + I.cal + '</a>' +
     '<a class="b sq" href="/player/' + s.token + '" target="_blank" rel="noopener" aria-label="Preview sign" title="Preview sign">' + I.screen + '</a></div></div>' +
     '<h2 class="red">Queued Media <span class="cnt">' + items.length + (items.length === 1 ? ' clip' : ' clips') + ' · TRT <span id="trtHead">' + runtime + '</span></span></h2><div class="queue" id="queue">' + (q || '<p class="muted" style="margin:18px;text-align:center">Drag media here, or press + Add below.</p>') + '</div></section>' +
     '<section class="card"><h2 class="red">Media Explorer <span class="cnt">' + lib.length + (lib.length === 1 ? ' clip' : ' clips') + '</span></h2><div class="folders sm" style="margin-bottom:12px">' + folders + '</div>' +
     (cards ? '<div class="selbar xsel"><label class="row" style="gap:6px;font-weight:700;flex-wrap:nowrap"><input type="checkbox" id="xAll"> Select all shown</label><span class="muted" id="xCount"></span><button type="button" class="b plain sm" id="xClr">CLEAR</button><button type="button" class="b sm" id="xAdd">' + I.plus + '<span id="xAddTxt">ADD TO QUEUE</span></button></div>' +
       '<div class="mscroll" id="mscroll" tabindex="0" aria-label="Media library clips"><div class="mgrid">' + cards + '</div></div>' : (atHome ? '<p class="muted">Choose a folder above to see its clips.</p>' : '<p class="muted">No media in this folder yet. <a href="#/media">Upload some in the Media Library.</a></p>')) + '</section>' +
     '<section class="card"><h2>Player address for this sign</h2><p class="muted" style="margin-top:0">Set the BrightSign to show this web address full-screen.</p><div class="urlbox"><code id="addr">' + esc(addr) + '</code><button type="button" class="b" id="copy">COPY</button></div></section>' +
-    (isAdmin() ? '<section class="card danger-zone"><h2>Delete this sign</h2><p class="muted" style="margin-top:0">Removes ' + esc(s.name) + ', its playlist and its schedule. Its BrightSign player will stop showing content.</p><button type="button" class="b danger" id="delSign">' + I.x + 'DELETE ' + esc(s.name) + '</button></section>' : ''));
+    (isAdmin() ? '<section class="card danger-zone"><h2>Delete this sign</h2><p class="muted" style="margin-top:0">Removes ' + esc(s.name) + ', its playlist, its schedule and its notes. Its BrightSign player will stop showing content.</p><button type="button" class="b danger" id="delSign">' + I.x + 'DELETE ' + esc(s.name) + '</button></section>' : ''));
 
 
   function save(next) {
@@ -230,6 +230,7 @@ function editor(id) {
     if (!confirm('Delete ' + s.name + '?\n\nIts playlist and schedule are removed too, and its BrightSign player will stop showing content. Your media files are not deleted.\n\nThis can’t be undone.')) return;
     api('DELETE', '/api/signs/' + s.id).then(function () { return load(); }).then(function () { toast(s.name + ' deleted'); location.hash = '#/dashboard'; }).catch(fail);
   };
+  $('#notesBtn').onclick = function () { K.notes.open(s); };
   $('#copy').onclick = function () { var t = $('#addr').textContent; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Address copied'); }, function () { toast('Select the address and copy it'); }); };
   $$('.tg[data-or]').forEach(function (b) {
     b.onclick = function () {
@@ -262,6 +263,7 @@ K.calendar.config({
   heading: function (s) { return s.name + ' Schedule Interruption'; },
   notes: ['Double-click a day on the calendar to schedule a clip.', 'Scheduling a clip interrupts the sign\'s regular playback during its days and times.', 'Click a clip on the calendar to edit or delete it.'],
 });
+K.notes.config({ word: 'sign', api: '/api/signs/', targets: function () { return S.signs; } });
 K.mediaLib.config({ usedIn: 'from every playlist and schedule' });
 K.users.config({ note: 'Contributors manage media, playlists and schedules. Administrators can also add and delete signs, and manage users and Appearance.' });
 K.appearance.config({
@@ -274,7 +276,7 @@ K.appearance.config({
 setInterval(function () { var h = location.hash; if (S.me && (h === '' || h === '#/dashboard' || h === '#/playlists') && !document.querySelector('.ed, .modal, input:focus, select:focus')) refresh(); }, 30000);
 
 K.start({
-  name: 'VMG Scheduler', version: '2026-12-09.3', home: 'dashboard', homeLabel: 'Dashboard', logoTop: 'VETERAN', logoBottom: 'MEDIA GROUP',
+  name: 'VMG Scheduler', version: '2026-12-11.1', home: 'dashboard', homeLabel: 'Dashboard', logoTop: 'VETERAN', logoBottom: 'MEDIA GROUP',
   restartHtml: '<b>Restart needed:</b> VMG Scheduler was updated while it was running. Close the Terminal window running it, then double-click <b>Start VMG Scheduler.command</b> again.',
 });
 })();
