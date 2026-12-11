@@ -1,0 +1,15 @@
+/* Updater module styles: the update box */
+.updbox .box { max-width:520px; border-top:4px solid var(--acc); }
+.updbox h2.red { color:var(--acc); font-size:20px; font-weight:800; margin:0; }
+.updbox p { margin:0; line-height:1.45; }
+.updbox .muted { color:#6b7280; }
+.updbox .upd-step { display:flex; align-items:center; gap:10px; font-weight:700; }
+.updbox .spin { flex:none; width:18px; height:18px; border:3px solid #e5e7eb; border-top-color:var(--acc); border-radius:50%; animation:updspin .8s linear infinite; }
+@keyframes updspin { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .updbox .spin { animation-duration:2.4s; } }
+.updbox .upd-what { border:1px solid #e5e7eb; border-radius:8px; background:#fafafa; padding:10px 12px; max-height:200px; overflow:auto; }
+.updbox .upd-what > span { display:block; font-size:12px; font-weight:800; letter-spacing:1px; text-transform:uppercase; color:var(--btn); margin-bottom:6px; }
+.updbox .upd-what ul { margin:0; padding-left:18px; display:flex; flex-direction:column; gap:4px; font-size:14px; }
+.updbox .evbtns { display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap; margin-top:4px; }
+.updbox .evbtns .b { min-width:96px; justify-content:center; }
+.updbox .evbtns .b svg { width:16px; height:16px; }

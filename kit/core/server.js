@@ -95,8 +95,14 @@ function createApp(opts = {}) {
   const stateParts = [];      // functions(user) -> fields for /api/state
   const listeners = {};       // event name -> [fn]
   const loaded = [];          // modules in use, by name
-  const sessions = new Map(); // token -> { userId, expires }
-  let saveTimer = null;
+  // Sign-ins: kept by a scrambled form of the cookie (never the cookie itself) and saved in the data folder,
+  // so restarting the app (after an update, say) doesn't sign everyone out.
+  const sessions = new Map(); // sha256(token) -> { userId, expires }
+  const sessionsFile = path.join(dataDir, 'sessions.json');
+  const tokenKey = tok => crypto.createHash('sha256').update(tok).digest('hex');
+  try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(sessionsFile, 'utf8')))) if (v.expires > Date.now()) sessions.set(k, v); } catch {}
+  let saveTimer = null, sessTimer = null;
+  const saveSessions = () => { clearTimeout(sessTimer); sessTimer = setTimeout(() => { try { fs.writeFileSync(sessionsFile, JSON.stringify(Object.fromEntries(sessions)), { mode: 0o600 }); } catch {} }, 200); };
 
   const app = {
     name: opts.name || 'App', version: opts.version || '1', port: PORT,
@@ -131,16 +137,16 @@ function createApp(opts = {}) {
     // Sessions: modules sign people in and out with these.
     startSession(user, res) {
       const tok = id(24);
-      sessions.set(tok, { userId: user.id, expires: Date.now() + SESSION_MS });
+      sessions.set(tokenKey(tok), { userId: user.id, expires: Date.now() + SESSION_MS }); saveSessions();
       return `${cookie}=${tok}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${SESSION_MS / 1000}`;
     },
-    endSession(req) { const m = new RegExp('(?:^|;\\s*)' + cookie + '=([a-f0-9]+)').exec(req.headers.cookie || ''); if (m) sessions.delete(m[1]); return `${cookie}=; Path=/; Max-Age=0`; },
-    endSessionsFor(userId) { for (const [k, s] of sessions) if (s.userId === userId) sessions.delete(k); },
+    endSession(req) { const m = new RegExp('(?:^|;\\s*)' + cookie + '=([a-f0-9]+)').exec(req.headers.cookie || ''); if (m) { sessions.delete(tokenKey(m[1])); saveSessions(); } return `${cookie}=; Path=/; Max-Age=0`; },
+    endSessionsFor(userId) { for (const [k, s] of sessions) if (s.userId === userId) sessions.delete(k); saveSessions(); },
     getUser(req) {
       const m = new RegExp('(?:^|;\\s*)' + cookie + '=([a-f0-9]+)').exec(req.headers.cookie || '');
       if (!m) return null;
-      const s = sessions.get(m[1]);
-      if (!s || s.expires < Date.now()) { sessions.delete(m[1]); return null; }
+      const k = tokenKey(m[1]), s = sessions.get(k);
+      if (!s || s.expires < Date.now()) { if (s) { sessions.delete(k); saveSessions(); } return null; }
       s.expires = Date.now() + SESSION_MS;
       return (app.db.users || []).find(u => u.id === s.userId) || null;
     },

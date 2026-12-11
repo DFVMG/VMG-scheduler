@@ -1,6 +1,6 @@
 // VMG Scheduler: schedules content for BrightSign digital signs.
 // Built on the App Kit (kit/ folder). Needs only Node.js 18 or newer. No other installs.
-// Start:  node server.js      Then open http://localhost:8080
+// Start:  node kit/core/supervise.js server.js   (or just node server.js)   Then open http://localhost:8080
 
 'use strict';
 const path = require('path');
@@ -10,7 +10,7 @@ const notes = require('./kit/modules/notes/server');
 
 const app = kit.createApp({
   name: 'VMG Scheduler',
-  version: '2026-12-11.2',
+  version: '2026-12-11.3',
   root: __dirname,
   // The Mac app keeps its data in the user's Library folder (VMG_DATA); otherwise it sits next to this file.
   dataDir: process.env.VMG_DATA || path.join(__dirname, 'data'),
@@ -38,6 +38,8 @@ app.use(require('./kit/modules/appearance/server'), { defaults: { logoTop: 'VETE
 app.use(require('./kit/modules/media-library/server'));
 app.use(calendar, { base: 'signs', targets: () => app.db.signs, changed: bump });
 app.use(notes, { base: 'signs', targets: () => app.db.signs });
+// The Update button: new versions come from the app's GitHub repository.
+app.use(require('./kit/modules/updater/server'), { repo: 'DFVMG/VMG-scheduler', branch: 'main' });
 app.defaults({ signs: [], syncVersion: 1 });
 
 // A deleted clip comes off every playlist too.

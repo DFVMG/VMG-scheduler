@@ -83,7 +83,8 @@ fi
 
 # ---- start the scheduler ----
 cd "$APP_DIR" || exit 1
-VMG_DATA="$DATA" VMG_PARENT_PID=$$ PORT=$PORT "$NODE" server.js >>"$LOG" 2>&1 &
+# The supervisor restarts the scheduler by itself after an update from its Update button.
+VMG_DATA="$DATA" VMG_PARENT_PID=$$ PORT=$PORT "$NODE" kit/core/supervise.js server.js >>"$LOG" 2>&1 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null' EXIT
 trap 'exit 0' TERM INT HUP

@@ -10,9 +10,10 @@ JavaScript: nothing to install besides Node.js 18+, and no build step.
 | **Appearance** | `modules/appearance/` | Logo (image or text), button / highlight / title colors, choice of 10 free fonts |
 | **Media Library** | `modules/media-library/` | Upload images and videos, folders (Home always there), search, rename, drag onto a folder to move, select and delete, clip preview |
 | **Notes** | `modules/notes/` | A Notes box per target: typed notes plus photos and videos, with a red dot on the Notes button when there are notes |
+| **Updater** | `modules/updater/` | An Update button: installs the newest version from the app's GitHub repository and restarts the app, keeping all data |
 | **Calendar** | `modules/calendar/` | Month calendar per target (sign, screen, room…), double-click a day to schedule clips for a run of days and times, click a clip to preview, edit or delete |
 
-Needs: Media Library and Notes need Users. Calendar needs Users and Media Library.
+Needs: Media Library, Notes and Updater need Users. Calendar needs Users and Media Library.
 
 ## Start a new app
 
@@ -35,6 +36,8 @@ app.state(() => ({ rooms: app.db.rooms }));                        // sent to th
 app.route('POST', '/api/rooms', async (req, res, c) => { ... }, { role: 'Administrator' });
 app.listen();
 ```
+
+Start it with `node kit/core/supervise.js server.js` so the Updater can restart it after an update.
 
 What `app` offers: `db` (the data, saved with `app.save()`), `defaults({...})`, `route(method, path, handler, { auth: 'public', role })`
 (paths like `/api/rooms/:id`; the handler gets `c.user`, `c.params`, `c.url`), `state(fn)`, `on(event, fn)` / `emit`,

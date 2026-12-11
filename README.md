@@ -12,7 +12,7 @@ It runs on one computer with Node.js and no other installs. Each sign gets its o
 
 The app saves everything in a `data/` folder next to these files (`data/db.json` and `data/media/`). That folder is ignored by Git and is never uploaded. Delete it to start fresh.
 
-To update: close the Terminal window running the app first, replace the files, keep your `data/` folder, then start it again. If the page and server don't match, the app shows a yellow "Restart needed" bar.
+To update: admins press **Update** at the bottom of Quick Links. It checks this GitHub repository for a newer version, shows what changed, installs it and restarts the app by itself (the start file runs the app through `kit/core/supervise.js`). Your `data/` folder is kept, and the files from before the update are saved in `data/update-backup`. If a new version fails to start, the previous one is put back automatically.
 
 ## Connect a BrightSign player
 
@@ -46,6 +46,7 @@ VMG Scheduler is built from the **App Kit** in `kit/`: reusable pieces that othe
 | `kit/modules/appearance/` | Logo, colors and fonts |
 | `kit/modules/media-library/` | Media Library page and clip preview |
 | `kit/modules/notes/` | Notes, photos and videos for each sign |
+| `kit/modules/updater/` | The Update button: install the newest version from GitHub and restart |
 | `kit/modules/calendar/` | Calendar and Schedule a Clip, for any kind of target (here: signs) |
 | `server.js`, `public/` | What's only VMG: signs, the Dashboard, Playlists, each sign's playlist page, and the BrightSign player |
 | `examples/starter-app/` | The smallest app made from the kit, as a starting point for new apps |

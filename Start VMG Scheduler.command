@@ -10,4 +10,5 @@ if ! command -v node >/dev/null 2>&1; then
   exit 1
 fi
 ( sleep 2; open "http://localhost:8080" ) &
-node server.js
+# The supervisor restarts the app by itself after an update from the Update button.
+node kit/core/supervise.js server.js
