@@ -276,7 +276,7 @@ K.appearance.config({
 setInterval(function () { var h = location.hash; if (S.me && (h === '' || h === '#/dashboard' || h === '#/playlists') && !document.querySelector('.ed, .modal, input:focus, select:focus')) refresh(); }, 30000);
 
 K.start({
-  name: 'VMG Scheduler', version: '2026-12-11.3', home: 'dashboard', homeLabel: 'Dashboard', logoTop: 'VETERAN', logoBottom: 'MEDIA GROUP',
+  name: 'VMG Scheduler', version: '2026-12-11.4', home: 'dashboard', homeLabel: 'Dashboard', logoTop: 'VETERAN', logoBottom: 'MEDIA GROUP',
   restartHtml: '<b>Restart needed:</b> VMG Scheduler was updated while it was running. Close the Terminal window running it, then double-click <b>Start VMG Scheduler.command</b> again.',
 });
 })();

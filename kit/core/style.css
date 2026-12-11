@@ -89,6 +89,9 @@ main { max-width:1500px !important; }
 .modal .b svg { width:16px; height:16px; }
 .quick .qb.add { background:var(--acc); border-top-color:var(--btn); border-left-color:var(--btn); cursor:pointer; font:inherit; font-weight:800; text-align:left; width:100%; }
 .quick .qb.add svg { width:22px; height:22px; }
+/* A Quick Links button with nothing to do yet: grey */
+.quick .qb.idle { background:linear-gradient(#eef0f3,#d6dae1); color:#4b5563; border-top-color:#9ca3af; border-left-color:#9ca3af; cursor:pointer; font:inherit; font-weight:800; text-align:left; width:100%; }
+.quick .qb.idle svg { width:22px; height:22px; }
 .modal .b svg { width:16px; height:16px; }
 .logoimg { display:block; width:auto; height:auto; max-height:48px; max-width:min(320px, 70vw); object-fit:contain; }
 .logo.big .logoimg { max-height:90px; max-width:min(420px, 85vw); }

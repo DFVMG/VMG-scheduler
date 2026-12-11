@@ -88,10 +88,24 @@ module.exports = {
       return { sha: files.sha, version: m ? m[1] : null, files, changes };
     }
 
+    // Checked when the app starts and every 30 minutes, so the Update App button can turn red by itself.
+    let known = { available: false, latest: null, checked: null };
+    async function check() {
+      const l = await latest();
+      known = { available: !!l.version && newer(l.version, app.version), latest: l.version, checked: new Date().toISOString() };
+      return l;
+    }
+    if (repo && o.autoCheck !== false) {
+      const quiet = () => check().catch(() => {});
+      setTimeout(quiet, 5000).unref(); setInterval(quiet, (o.every || 30) * 60 * 1000).unref();
+    }
+    app.state(user => (app.can(user, 'Administrator') ? { update: known } : {}));
+    app.route('GET', '/api/update/status', (req, res) => send(res, 200, known), { role: 'Administrator' });
+
     app.route('GET', '/api/update', async (req, res) => {
       try {
-        const l = await latest();
-        return send(res, 200, { current: app.version, latest: l.version, available: !!l.version && newer(l.version, app.version), changes: l.changes.slice(0, 10), supervised: !!process.env.KIT_SUPERVISED });
+        const l = await check();
+        return send(res, 200, { current: app.version, latest: l.version, available: known.available, changes: l.changes.slice(0, 10), supervised: !!process.env.KIT_SUPERVISED });
       } catch (e) {
         return send(res, 502, { error: /fetch failed|ENOTFOUND|EAI_AGAIN|ECONN/.test(String(e.cause || e.message)) ? 'Couldn’t reach GitHub. Check this computer’s internet connection and try again.' : e.message });
       }

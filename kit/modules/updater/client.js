@@ -7,7 +7,18 @@ var K = window.Kit, S = K.S, I = K.I, esc = K.esc, $ = K.$, api = K.api, toast =
 Object.assign(I, {
   update: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/><path d="M12 8v5l3 2"/></svg>',
 });
-K.nav({ id: 'kitUpdate', label: 'Update', icon: I.update, button: true, admin: true, order: 100, menuHidden: true });
+function ready() { return !!(S.update && S.update.available); }
+K.nav({ id: 'kitUpdate', label: 'Update App', icon: I.update, button: true, admin: true, order: 100, menuHidden: true,
+  cls: function () { return ready() ? 'add' : 'idle'; },
+  tip: function () { return ready() ? 'A new version is ready' : 'No new version right now'; } });
+// Keep the button's color current on an open page: ask the app what it last found, every 5 minutes.
+function paint() {
+  var b = document.getElementById('kitUpdate'); if (!b) return;
+  b.className = 'qb ' + (ready() ? 'add' : 'idle');
+  var tip = ready() ? 'A new version is ready' : 'No new version right now';
+  b.title = tip; b.setAttribute('aria-label', 'Update App: ' + tip);
+}
+setInterval(function () { if (K.isAdmin()) api('GET', '/api/update/status').then(function (u) { S.update = u; paint(); }).catch(function () {}); }, 5 * 60 * 1000);
 
 function box(html) {
   var w = $('#updBox');
@@ -28,8 +39,9 @@ var okBtn = '<div class="evbtns"><button type="button" class="b plain" data-x>OK
 function wire(w) { var x = w.querySelector('[data-x]'); if (x) x.onclick = close; }
 
 function check() {
-  var w = box(head('Update ' + K.cfg.name) + '<p class="upd-step"><span class="spin" aria-hidden="true"></span>Checking for a newer version…</p>');
+  var w = box(head('Update App') + '<p class="upd-step"><span class="spin" aria-hidden="true"></span>Checking for a newer version…</p>');
   api('GET', '/api/update').then(function (r) {
+    S.update = { available: !!r.available, latest: r.latest }; paint();
     if (!r.available) { wire(box(head('You’re up to date') + '<p>This is the newest version of ' + esc(K.cfg.name) + ' <span class="muted">(' + esc(r.current) + ')</span>.</p>' + okBtn)); return; }
     var list = (r.changes || []).map(function (c) { return '<li><b>' + esc(c.title) + '</b>' + (c.date ? ' <span class="muted">' + esc(fmt(c.date)) + '</span>' : '') + '</li>'; }).join('');
     w = box(head('A new version is ready') +

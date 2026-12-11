@@ -81,7 +81,8 @@ var I = K.I;
 
 // ---------- navigation: one list feeds the menu and the Quick Links ----------
 // item: { id, label, href (text or function), icon, group, order, admin, hideOn: [sections], showOn: [sections],
-//         sections: [route names that count as this item's page], button: true (a button with id=item.id) }
+//         sections: [route names that count as this item's page], button: true (a button with id=item.id),
+//         cls: function () { return 'add' } (a button's look), tip: function () { return '…' } (a button's tooltip) }
 var navItems = [];
 K.nav = function (item) { navItems = navItems.filter(function (x) { return x.id !== item.id; }).concat(item); navItems.sort(function (a, b) { return (a.order || 50) - (b.order || 50); }); };
 function hrefOf(x) { return typeof x.href === 'function' ? x.href() : x.href; }
@@ -116,7 +117,7 @@ function quickLinks() {
   return '<aside class="quick" aria-label="Quick links"><h2>QUICK LINKS</h2>' + navItems.filter(function (x) {
     return visible(x) && !(x.hideOn && x.hideOn.indexOf(section) >= 0) && !(x.showOn && x.showOn.indexOf(section) < 0);
   }).map(function (x) {
-    if (x.button) return '<button type="button" class="qb add" id="' + esc(x.id) + '">' + (x.icon || '') + '<span>' + esc(x.label) + '</span></button>';
+    if (x.button) { var cls = x.cls ? x.cls() : 'add', tip = x.tip ? x.tip() : ''; return '<button type="button" class="qb ' + esc(cls) + '" id="' + esc(x.id) + '"' + (tip ? ' title="' + esc(tip) + '" aria-label="' + esc(x.label + ': ' + tip) + '"' : '') + '>' + (x.icon || '') + '<span>' + esc(x.label) + '</span></button>'; }
     var on = sectionOf(x) === section;
     return '<a class="qb' + (on ? ' on' : '') + '" href="' + esc(hrefOf(x)) + '"' + (on ? ' aria-current="page"' : '') + '>' + (x.icon || '') + '<span>' + esc(x.label) + '</span></a>';
   }).join('') + '</aside>';
