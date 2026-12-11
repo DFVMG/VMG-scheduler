@@ -261,7 +261,7 @@ K.calendar.config({
   live: function (s) { return (s.playlist || []).filter(function (i) { return !i.paused && media(i.mediaId); }).length; },
   liveHref: function (s) { return '#/sign/' + s.id; },
   heading: function (s) { return s.name + ' Schedule Interruption'; },
-  notes: ['Double-click a day on the calendar to schedule a clip.', 'Scheduling a clip interrupts the sign\'s regular playback during its days and times.', 'Click a clip on the calendar to edit or delete it.'],
+  notes: ['Double-click a day on the calendar to schedule a clip.', 'Scheduling a clip interrupts the sign\'s regular playback during its days and times.', 'Click an event on the calendar to preview, edit or delete it.'],
 });
 K.notes.config({ word: 'sign', api: '/api/signs/', targets: function () { return S.signs; } });
 K.mediaLib.config({ usedIn: 'from every playlist and schedule' });
@@ -276,7 +276,7 @@ K.appearance.config({
 setInterval(function () { var h = location.hash; if (S.me && (h === '' || h === '#/dashboard' || h === '#/playlists') && !document.querySelector('.ed, .modal, input:focus, select:focus')) refresh(); }, 30000);
 
 K.start({
-  name: 'VMG Scheduler', version: '2026-12-11.1', home: 'dashboard', homeLabel: 'Dashboard', logoTop: 'VETERAN', logoBottom: 'MEDIA GROUP',
+  name: 'VMG Scheduler', version: '2026-12-11.2', home: 'dashboard', homeLabel: 'Dashboard', logoTop: 'VETERAN', logoBottom: 'MEDIA GROUP',
   restartHtml: '<b>Restart needed:</b> VMG Scheduler was updated while it was running. Close the Terminal window running it, then double-click <b>Start VMG Scheduler.command</b> again.',
 });
 })();

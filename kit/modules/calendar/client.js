@@ -16,7 +16,7 @@ var K = window.Kit, S = K.S, I = K.I, esc = K.esc, $ = K.$, $$ = K.$$, api = K.a
 var cfg = {
   word: 'item', api: '/api/targets/', targets: function () { return S.targets || []; }, icon: '',
   live: null, liveHref: null,
-  notes: ['Double-click a day on the calendar to schedule a clip.', 'Click a clip on the calendar to edit or delete it.'],
+  notes: ['Double-click a day on the calendar to schedule a clip.', 'Click an event on the calendar to preview, edit or delete it.'],
   heading: function (t) { return t.name + ' Schedule'; },
 };
 function sign(id) { return cfg.targets().find(function (s) { return s.id === id; }); }
@@ -40,9 +40,13 @@ function parseTime(str) {
 }
 function time12(hm) { if (!hm) return ''; var h = +hm.slice(0, 2), m = hm.slice(3); return ((h % 12) || 12) + ':' + m + ' ' + (h < 12 ? 'AM' : 'PM'); }
 var TIMES15 = (function () { var a = []; for (var i = 0; i < 96; i++) a.push(time12(String(Math.floor(i / 4)).padStart(2, '0') + ':' + String((i % 4) * 15).padStart(2, '0'))); return a; })();
-// Click a clip on the Calendar: a small box with Edit, Delete and OK
+// An event's clips, and a short name for it: the first clip's name, plus how many more.
+function clipsOf(x) { return (x.items || []).map(function (i) { return { m: media(i.mediaId), d: i.duration || 8 }; }); }
+function eventName(x) { var c = clipsOf(x), first = c[0] && c[0].m ? c[0].m.name : 'Missing media'; return c.length > 1 ? first + ' + ' + (c.length - 1) + ' more' : first; }
+// Click an event on the Calendar: a small box with Preview, Edit, Delete and OK
 function evOptions(s, x, bar) {
-  var m = media(x.mediaId), name = m ? m.name : 'Missing media', vid = m && m.type.indexOf('video') === 0;
+  var clips = clipsOf(x), many = clips.length > 1;
+  var m = clips[0] && clips[0].m, name = many ? eventName(x) : (m ? m.name : 'Missing media'), vid = m && m.type.indexOf('video') === 0;
   var fmt = function (d) { return new Date(d + 'T00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }); };
   var dates = x.start === x.end ? fmt(x.start) : fmt(x.start) + ' – ' + fmt(x.end);
   var times = x.startTime ? time12(x.startTime) + ' – ' + time12(x.endTime) : 'All day';
@@ -51,29 +55,23 @@ function evOptions(s, x, bar) {
   function esc1(e) { if (e.key === 'Escape') close(); }
   function main() {
     wrap.innerHTML = '<div class="box"><h2 class="red">' + esc(name) + '</h2>' +
-      '<dl class="evinfo"><dt>' + esc(cfg.word.charAt(0).toUpperCase() + cfg.word.slice(1)) + '</dt><dd>' + esc(s.name) + '</dd><dt>Dates</dt><dd>' + esc(dates) + '</dd><dt>Times</dt><dd>' + esc(times) + '</dd><dt>Type</dt><dd>' + (m ? (vid ? 'Video' + (m.duration ? ' · TRT ' + esc(trt(m.duration)) : '') : 'Still image') : '—') + '</dd>' + (m && !vid ? '<dt>Shows for</dt><dd>' + x.duration + (x.duration == 1 ? ' second' : ' seconds') + '</dd>' : '') + '</dl>' +
+      '<dl class="evinfo"><dt>' + esc(cfg.word.charAt(0).toUpperCase() + cfg.word.slice(1)) + '</dt><dd>' + esc(s.name) + '</dd><dt>Dates</dt><dd>' + esc(dates) + '</dd><dt>Times</dt><dd>' + esc(times) + '</dd>' + (many
+        ? '<dt>Clips</dt><dd><ol class="evclips">' + clips.map(function (c) { var cv = c.m && c.m.type.indexOf('video') === 0; return '<li><b>' + esc(c.m ? c.m.name : 'Missing media') + '</b><span>' + (!c.m ? '' : cv ? 'Video' + (c.m.duration ? ' · TRT ' + esc(trt(c.m.duration)) : '') : 'Still · ' + c.d + (c.d == 1 ? ' second' : ' seconds')) + '</span></li>'; }).join('') + '</ol><span class="muted" style="font-size:12px">They play in this order, then repeat.</span></dd>'
+        : '<dt>Type</dt><dd>' + (m ? (vid ? 'Video' + (m.duration ? ' · TRT ' + esc(trt(m.duration)) : '') : 'Still image') : '—') + '</dd>' + (m && !vid ? '<dt>Shows for</dt><dd>' + clips[0].d + (clips[0].d == 1 ? ' second' : ' seconds') + '</dd>' : '')) + '</dl>' +
       '<div class="evbtns">' + (m ? '<button type="button" class="b" id="eoPrev">' + I.play + 'PREVIEW</button>' : '') + '<button type="button" class="b" id="eoEdit">' + I.pencil + 'EDIT</button><button type="button" class="b danger" id="eoDel">' + I.trash + 'DELETE</button><button type="button" class="b plain" id="eoOk">OK</button></div></div>';
     $('#eoOk', wrap).onclick = close;
     if ($('#eoPrev', wrap)) $('#eoPrev', wrap).onclick = preview;
     $('#eoEdit', wrap).onclick = function () {
       close();
-      calPanel = { sign: s.id, edit: x.id, a: x.start, b: x.end, items: [{ m: x.mediaId, d: x.duration || 8 }], st: x.startTime || '', et: x.endTime || '', view: x.start, pickingEnd: false };
+      calPanel = { sign: s.id, edit: x.id, a: x.start, b: x.end, items: (x.items || []).map(function (i) { return { m: i.mediaId, d: i.duration || 8 }; }), st: x.startTime || '', et: x.endTime || '', view: x.start, pickingEnd: false };
       calendar(s.id); var f = $('#spMedia'); if (f) f.focus();
     };
     $('#eoDel', wrap).onclick = confirmDel;
     $('#eoOk', wrap).focus();
   }
-  function preview() {
-    var pic = vid ? '<video src="/media/' + m.file + '" controls autoplay playsinline aria-label="' + esc(name) + '"></video>' : '<img src="/media/' + m.file + '" alt="' + esc(name) + '">';
-    wrap.innerHTML = '<div class="box wide"><h2 class="red">' + esc(name) + '</h2><div class="evprev">' + pic + '</div>' +
-      '<p class="muted" style="margin:0;font-size:13px">' + esc(dates) + ' · ' + esc(times) + (vid && m.duration ? ' · TRT ' + esc(trt(m.duration)) : '') + (m.width ? ' · ' + m.width + ' × ' + m.height : '') + '</p>' +
-      '<div class="evbtns"><button type="button" class="b plain" id="eoBack">' + I.left + 'BACK</button><button type="button" class="b plain" id="eoOk2">OK</button></div></div>';
-    $('#eoBack', wrap).onclick = main;
-    $('#eoOk2', wrap).onclick = close;
-    $('#eoBack', wrap).focus();
-  }
+  function preview() { previewClip(clips.filter(function (c) { return c.m; }), $('#eoPrev', wrap)); }
   function confirmDel() {
-    wrap.innerHTML = '<div class="box"><h2 class="red">Delete this clip?</h2><p style="margin:0"><b>' + esc(name) + '</b> will come off ' + esc(s.name) + '\'s calendar' + (x.start === x.end ? ':' : ' for every day of this schedule:') + '<br>' + esc(dates) + ', ' + esc(times) + '.</p>' +
+    wrap.innerHTML = '<div class="box"><h2 class="red">Delete this ' + (many ? 'event' : 'clip') + '?</h2><p style="margin:0"><b>' + esc(name) + '</b> will come off ' + esc(s.name) + '\'s calendar' + (x.start === x.end ? ':' : ' for every day of this schedule:') + '<br>' + esc(dates) + ', ' + esc(times) + '.</p>' +
       '<div class="evbtns"><button type="button" class="b danger" id="eoYes">' + I.trash + 'YES, DELETE</button><button type="button" class="b plain" id="eoNo">CANCEL</button></div></div>';
     $('#eoNo', wrap).onclick = main;
     $('#eoYes', wrap).onclick = function () {
@@ -103,7 +101,12 @@ function calendar(id) {
     var cells = '';
     for (var k = 0; k < 7; k++) {
       var day = iso(d);
-      var evs = s.schedules.filter(function (x) { return x.start <= day && day <= x.end; }).map(function (x) { var m = media(x.mediaId), tm = x.startTime ? time12(x.startTime) + '–' + time12(x.endTime) + ' ' : ''; return '<div class="ev" role="button" tabindex="0" data-sched="' + x.id + '" title="' + esc(tm + (m ? m.name : '')) + ' (click for options)">' + (tm ? '<b>' + esc(tm) + '</b>' : '') + esc(m ? m.name : 'Missing media') + '</div>'; }).join('');
+      var evs = s.schedules.filter(function (x) { return x.start <= day && day <= x.end; }).map(function (x) {
+        var c = clipsOf(x), tm = x.startTime ? time12(x.startTime) + '–' + time12(x.endTime) + ' ' : '';
+        var names = c.map(function (i) { return i.m ? i.m.name : 'Missing media'; }).join(', ');
+        return '<div class="ev" role="button" tabindex="0" data-sched="' + x.id + '" title="' + esc(tm + names) + ' (click for options)" aria-label="' + esc(tm + (c.length > 1 ? c.length + ' clips: ' : '') + names) + '">' +
+          (c.length > 1 ? '<span class="evc" aria-hidden="true">' + c.length + '</span>' : '') + (tm ? '<b>' + esc(tm) + '</b>' : '') + esc(c[0] && c[0].m ? c[0].m.name : 'Missing media') + '</div>';
+      }).join('');
       var picked = panelOpen && day >= calPanel.a && day <= calPanel.b;
       if (hasStatus && !s.schedules.some(function (x) { return x.start <= day && day <= x.end && !x.startTime; })) evs += noOut
         ? '<div class="noout" title="' + esc(s.name) + ': no playlist output"><b>' + esc(s.name) + '</b> No playlist output</div>'
@@ -116,10 +119,6 @@ function calendar(id) {
   }
   var opts = cfg.targets().map(function (x) { return '<option value="' + x.id + '"' + (x.id === s.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('');
   var mopts = S.media.map(function (m) { return '<option value="' + m.id + '">' + esc(m.name) + '</option>'; }).join('');
-  var list = s.schedules.slice().sort(function (a, b) { return a.start < b.start ? -1 : 1; }).map(function (x) {
-    var m = media(x.mediaId);
-    return '<tr><td>' + esc(m ? m.name : 'Missing') + '</td><td>' + x.start + '</td><td>' + x.end + '</td><td>' + (x.startTime ? time12(x.startTime) + ' – ' + time12(x.endTime) : 'All day') + '</td><td>' + x.duration + ' sec</td><td><button type="button" class="b sm danger" data-del="' + x.id + '">' + I.x + 'Delete</button></td></tr>';
-  }).join('');
   var side = null;
   if (panelOpen) {
     var P = calPanel;
@@ -130,7 +129,7 @@ function calendar(id) {
         (P.items.length > 1 ? '<button type="button" class="spclose" data-ri="' + i + '" aria-label="Remove clip ' + (i + 1) + '" title="Remove">' + I.x + '</button>' : '') + '</div>' +
         (im && !ivid ? '<label class="spsec">Show for<input type="number" min="1" max="3600" step="1" data-di="' + i + '" value="' + it.d + '" aria-label="Seconds to show clip ' + (i + 1) + '">seconds</label>' : '<span class="spsec muted">' + (ivid ? 'Video · plays to the end' + (im.duration ? ' · TRT ' + esc(trt(im.duration)) : '') : '') + '</span>') + '</div></div>';
     }).join('');
-    side = '<aside class="quick schedpanel" aria-label="Schedule a clip"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><h2>' + (P.edit ? 'EDIT CLIP' : 'SCHEDULE A CLIP') + '</h2><button type="button" class="spclose" id="spClose" aria-label="Close and show Quick Links" title="Close">' + I.x + '</button></div>' +
+    side = '<aside class="quick schedpanel" aria-label="Schedule a clip"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><h2>' + (P.edit ? 'EDIT EVENT' : 'SCHEDULE A CLIP') + '</h2><button type="button" class="spclose" id="spClose" aria-label="Close and show Quick Links" title="Close">' + I.x + '</button></div>' +
       (S.media.length ? '<div class="f"><span>Select media</span><div class="spclips">' + rows + '</div><button type="button" class="b plain sm" id="spMore">' + I.plus + 'ADD ANOTHER CLIP</button>' + (P.items.length > 1 ? '<span class="muted" style="font-size:12px;font-weight:400">The clips play in this order, then repeat.</span>' : '') + '</div>' +
       '<div class="f"><span>Dates</span><div class="spcal" id="spCal"></div><span class="muted" style="font-size:12px;font-weight:400" id="spDates"></span></div>' +
       '<datalist id="times15">' + TIMES15.map(function (t) { return '<option value="' + t + '">'; }).join('') + '</datalist>' +
@@ -218,13 +217,9 @@ function calendar(id) {
         if (im && im.type.indexOf('video') !== 0) { var dv = +P.items[i].d; if (!(dv >= 1 && dv <= 3600) || Math.round(dv) !== dv) { err.textContent = 'Clip ' + (i + 1) + ': enter how many seconds to show the image (1 to 3600).'; var box = $('[data-di="' + i + '"]'); if (box) box.focus(); return; } }
       }
       var btn = this; btn.disabled = true;
-      var jobs = P.items.slice(), k = 0;
-      (function next() {
-        if (k >= jobs.length) return Promise.resolve();
-        var it = jobs[k], first = k === 0 && P.edit; k++;
-        return api(first ? 'PUT' : 'POST', cfg.api + s.id + '/schedules' + (first ? '/' + P.edit : ''), { mediaId: it.m, start: P.a, end: P.b, startTime: st || undefined, endTime: et || undefined, duration: Math.round(+it.d) || 8 }).then(next);
-      })()
-        .then(function () { var m = media(jobs[0].m), what = jobs.length > 1 ? jobs.length + ' clips' : '"' + (m ? m.name : 'Clip') + '"'; toast(what + ' ' + (P.edit ? (jobs.length > 1 ? 'saved on' : 'updated on') : 'added to') + ' the calendar'); calPanel = null; return refresh(); })
+      var jobs = P.items.slice();
+      api(P.edit ? 'PUT' : 'POST', cfg.api + s.id + '/schedules' + (P.edit ? '/' + P.edit : ''), { items: jobs.map(function (it) { return { mediaId: it.m, duration: Math.round(+it.d) || 8 }; }), start: P.a, end: P.b, startTime: st || undefined, endTime: et || undefined })
+        .then(function () { var m = media(jobs[0].m), what = jobs.length > 1 ? 'Event with ' + jobs.length + ' clips' : '"' + (m ? m.name : 'Clip') + '"'; toast(what + ' ' + (P.edit ? 'updated on' : 'added to') + ' the calendar'); calPanel = null; return refresh(); })
         .catch(function (e) { btn.disabled = false; err.textContent = e.message; refresh(); });
     };
   })();

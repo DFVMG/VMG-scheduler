@@ -91,3 +91,9 @@ h2 .h2note { font-size:14px; font-weight:400; color:#6b7280; margin-left:10px; l
 .nooutchip.onair:hover { background:#e8f5e9; }
 .nooutchip.onair svg { width:16px; height:16px; }
 .cal .noout.onair { border-color:#a5d6a7; color:#2e7d32; background:#f1f8f1; }
+
+/* An event with several clips: a count on its bar, and the list in its pop-up */
+.cal .ev .evc { display:inline-block; min-width:15px; height:15px; line-height:15px; padding:0 4px; margin-right:4px; border-radius:8px; background:#fff; color:#1d4ed8; font-size:10px; font-weight:800; text-align:center; vertical-align:1px; }
+.evclips { margin:0 0 4px; padding-left:20px; display:flex; flex-direction:column; gap:4px; }
+.evclips li b { display:block; }
+.evclips li span { font-size:13px; color:#6b7280; }

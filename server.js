@@ -10,7 +10,7 @@ const notes = require('./kit/modules/notes/server');
 
 const app = kit.createApp({
   name: 'VMG Scheduler',
-  version: '2026-12-11.1',
+  version: '2026-12-11.2',
   root: __dirname,
   // The Mac app keeps its data in the user's Library folder (VMG_DATA); otherwise it sits next to this file.
   dataDir: process.env.VMG_DATA || path.join(__dirname, 'data'),
@@ -52,7 +52,7 @@ app.state(() => {
 // ---------- players ----------
 // What a sign should show right now: its scheduled clips if any are running, else its playlist.
 function activeItems(sign) {
-  const scheduled = calendar.activeNow(sign);
+  const scheduled = calendar.activeClips(sign);
   const list = scheduled.length ? scheduled : (sign.playlist || []).filter(i => !i.paused);
   return list.map(i => {
     const m = app.media(i.mediaId);
