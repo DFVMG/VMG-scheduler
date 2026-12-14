@@ -20,7 +20,7 @@ Signs check in every 30 seconds (`PLAYER_POLL` in `wrangler.toml`). Eight signs 
 2. **Connect GitHub:** **Workers & Pages → Create → Import a repository** → pick **DFVMG/VMG-scheduler** →
    keep the settings it fills in → **Deploy**. It reads `wrangler.toml`, so nothing needs typing.
 3. **Add the address:** open the new **vmg-scheduler** Worker → **Settings → Domains & Routes → Add → Custom domain**
-   → type the address, e.g. `signage.yourdomain.com`. The domain must already be on this Cloudflare account.
+   → type the address, e.g. `scheduler.yourdomain.com`. The domain must already be on this Cloudflare account.
 4. Open the address. The first visit asks you to create the main admin account (there's no default password online).
 
 ## Differences from the Mac version
@@ -28,7 +28,7 @@ Signs check in every 30 seconds (`PLAYER_POLL` in `wrangler.toml`). Eight signs 
 - No **Update App** button: Cloudflare installs each new version from GitHub automatically.
   A page left open shows "A new version is ready. Refresh this page."
 - Upload size: up to 1 GB per clip, sent in 50 MB pieces.
-- The sign player address is the online address: `https://signage.yourdomain.com/player/…`.
+- The sign player address is the online address: `https://scheduler.yourdomain.com/player/…`.
 
 ## Files
 
