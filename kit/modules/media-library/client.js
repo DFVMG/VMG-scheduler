@@ -264,18 +264,10 @@ function uploadFiles(files, folderId) {
     var file = files[n];
     $('#progText').textContent = 'Uploading ' + (n + 1) + ' of ' + files.length + ': ' + file.name;
     measure(file).then(function (dim) {
-      var xhr = new XMLHttpRequest();
       var name = file.name.replace(/\.[^.]+$/, '');
-      xhr.open('POST', '/api/media?name=' + encodeURIComponent(name) + '&folder=' + encodeURIComponent(folder) + '&w=' + dim.w + '&h=' + dim.h + '&d=' + dim.d.toFixed(1));
-      xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
-      xhr.upload.onprogress = function (e) { if (e.lengthComputable) $('#progBar').style.width = Math.round(e.loaded / e.total * 100) + '%'; };
-      xhr.onload = function () {
-        if (xhr.status !== 200) { var msg = 'Upload failed'; try { msg = JSON.parse(xhr.responseText).error || msg; } catch (e) {} toast(file.name + ': ' + msg, true); }
-        n++; $('#progBar').style.width = '0'; nextFile();
-      };
-      xhr.onerror = function () { toast(file.name + ': upload failed', true); n++; nextFile(); };
-      xhr.send(file);
-    });
+      return K.upload('/api/media', file, { name: name, folder: folder, w: dim.w, h: dim.h, d: dim.d.toFixed(1) }, function (p) { $('#progBar').style.width = Math.round(p * 100) + '%'; });
+    }).catch(function (e) { toast(file.name + ': ' + e.message, true); })
+      .then(function () { n++; $('#progBar').style.width = '0'; nextFile(); });
   }
   nextFile();
 }

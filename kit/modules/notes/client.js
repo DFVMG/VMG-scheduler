@@ -89,8 +89,9 @@ function open(t0, back) {
         if (done >= list.length) { prog.textContent = ''; toast(list.length === 1 ? 'Added to the notes' : list.length + ' files added to the notes'); return K.load().then(function () { draw(); K.render(); }); }
         var f = list[done]; prog.textContent = 'Adding ' + (done + 1) + ' of ' + list.length + '…';
         return measure(f).then(function (d) {
-          return fetch(cfg.api + tid + '/notes/files?name=' + encodeURIComponent(f.name.replace(/\.[^.]+$/, '')) + '&w=' + d.w + '&h=' + d.h, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': f.type || 'application/octet-stream' }, body: f });
-        }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(f.name + ': ' + (j.error || 'could not be added')); }); })
+          return K.upload(cfg.api + tid + '/notes/files', f, { name: f.name.replace(/\.[^.]+$/, ''), w: d.w, h: d.h }, function (p) { prog.textContent = 'Adding ' + (done + 1) + ' of ' + list.length + '… ' + Math.round(p * 100) + '%'; })
+            .catch(function (e) { throw new Error(f.name + ': ' + e.message); });
+        })
           .then(function () { done++; return next(); });
       })().catch(function (e) { prog.textContent = ''; fail(e); K.load().then(function () { draw(); K.render(); }); });
     };

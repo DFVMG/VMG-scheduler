@@ -1,0 +1,33 @@
+# VMG Scheduler on Cloudflare (Free plan). Cloudflare reads this when it deploys from GitHub.
+name = "vmg-scheduler"
+main = "cloudflare/worker.js"
+compatibility_date = "2025-11-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+# Makes dist/ and cloudflare/version.js before each deploy
+[build]
+command = "node cloudflare/build.js"
+
+# The browser files
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+
+# The app and its data (one copy)
+[[durable_objects.bindings]]
+name = "APP"
+class_name = "KitApp"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["KitApp"]
+
+# Uploaded clips, photos and logos
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "vmg-scheduler-files"
+
+[vars]
+PLAYER_POLL = "30"            # seconds between sign check-ins (keeps well inside the free daily request allowance)
+PASSWORD_ITERATIONS = "100000"

@@ -68,7 +68,7 @@ function playlists() {
   }).join('');
   app.innerHTML = page('Playlists', '', '<section class="card"><div class="row" style="margin-bottom:14px"><button type="button" class="b big" id="sync">' + I.sync + 'SYNCH NOW</button><span class="muted">Tells every sign to load its latest content right away.</span></div>' +
     '<div class="tbl"><table><thead><tr><th class="c" style="width:64px">Edit</th><th class="c" style="width:76px">Schedule</th><th>Name</th><th>Preview</th><th style="width:210px">Orientation</th><th>Created</th></tr></thead><tbody>' + rows + '</tbody></table></div></section>');
-  $('#sync').onclick = function () { api('POST', '/api/sync').then(function () { toast('Synch sent: signs update within 10 seconds'); }).catch(fail); };
+  $('#sync').onclick = function () { api('POST', '/api/sync').then(function () { toast('Synch sent: signs update within ' + (S.playerPoll || 10) + ' seconds'); }).catch(fail); };
 }
 
 var explorerFolder = null;
@@ -276,7 +276,7 @@ K.appearance.config({
 setInterval(function () { var h = location.hash; if (S.me && (h === '' || h === '#/dashboard' || h === '#/playlists') && !document.querySelector('.ed, .modal, input:focus, select:focus')) refresh(); }, 30000);
 
 K.start({
-  name: 'VMG Scheduler', version: '2026-12-11.5', home: 'dashboard', homeLabel: 'Dashboard', logoTop: 'VETERAN', logoBottom: 'MEDIA GROUP',
+  name: 'VMG Scheduler', version: '2026-12-14.1', home: 'dashboard', homeLabel: 'Dashboard', logoTop: 'VETERAN', logoBottom: 'MEDIA GROUP',
   restartHtml: '<b>Restart needed:</b> VMG Scheduler was updated while it was running. Close the Terminal window running it, then double-click <b>Start VMG Scheduler.command</b> again.',
 });
 })();

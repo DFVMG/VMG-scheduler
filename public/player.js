@@ -95,6 +95,7 @@
           var cfg = JSON.parse(xhr.responseText);
           online = true; lastOk = new Date();
           try { localStorage.setItem(CACHE_KEY, xhr.responseText); } catch (e) {}
+          if (cfg.poll > 0) POLL_MS = Math.max(5, Math.min(300, cfg.poll)) * 1000;
           apply(cfg);
         } catch (e) {}
       } else { online = false; }
@@ -107,5 +108,7 @@
   // Start from saved content right away, so a reboot without network still shows something.
   try { var saved = localStorage.getItem(CACHE_KEY); if (saved) apply(JSON.parse(saved)); } catch (e) {}
   check();
-  setInterval(check, POLL_MS);
+  // How often to check in: the server says (cfg.poll seconds); 10 seconds until it does.
+  function loop() { setTimeout(function () { check(); loop(); }, POLL_MS); }
+  loop();
 })();

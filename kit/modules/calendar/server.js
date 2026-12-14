@@ -3,7 +3,7 @@
 // Each target keeps its own list in target.schedules:
 //   { id, start, end, startTime, endTime, items: [{ mediaId, duration }] }
 //
-//   app.use(require('./kit/modules/calendar/server'), {
+//   await app.use(require('./kit/modules/calendar/server'), {
 //     base: 'signs',                     // routes are /api/signs/:id/schedules
 //     targets: () => app.db.signs,       // where the targets live
 //     changed: target => { ... },        // optional: called after a schedule is added, changed or removed
@@ -62,35 +62,35 @@ module.exports = {
       }
     });
 
-    async function save(req, res, c) {
+    async function save(req, c) {
       const t = find(c.params.id);
-      if (!t) return send(res, 404, { error: 'Not found.' });
+      if (!t) return send(404, { error: 'Not found.' });
       t.schedules = t.schedules || [];
       const b = await readJSON(req);
       // One clip (mediaId) or several (items), played in order.
       const list = Array.isArray(b.items) ? b.items : [{ mediaId: b.mediaId, duration: b.duration }];
       const items = list.slice(0, 100).map(i => ({ mediaId: i && i.mediaId, duration: Math.max(1, Math.min(3600, Number(i && i.duration) || 8)) }));
-      if (!items.length || items.some(i => !app.media(i.mediaId)) || !okDate(b.start) || !okDate(b.end) || b.end < b.start) return send(res, 400, { error: 'Pick media and a valid start and end date.' });
+      if (!items.length || items.some(i => !app.media(i.mediaId)) || !okDate(b.start) || !okDate(b.end) || b.end < b.start) return send(400, { error: 'Pick media and a valid start and end date.' });
       const from = okTime(b.startTime) ? b.startTime : null, to = okTime(b.endTime) ? b.endTime : null;
-      if ((b.startTime || b.endTime) && (!from || !to)) return send(res, 400, { error: 'Enter both a start and a finish time, like 9:00 AM.' });
-      if (from && to && to <= from) return send(res, 400, { error: 'The finish time needs to be after the start time.' });
+      if ((b.startTime || b.endTime) && (!from || !to)) return send(400, { error: 'Enter both a start and a finish time, like 9:00 AM.' });
+      if (from && to && to <= from) return send(400, { error: 'The finish time needs to be after the start time.' });
       const fields = { start: b.start, end: b.end, startTime: from, endTime: to, items };
       if (c.method === 'PUT') {
         const old = t.schedules.find(s => s.id === c.params.sid);
-        if (!old) return send(res, 404, { error: 'That clip is no longer on the calendar.' });
+        if (!old) return send(404, { error: 'That clip is no longer on the calendar.' });
         Object.assign(old, fields);
       } else t.schedules.push({ id: id(), ...fields });
       changed(t); app.save();
-      return send(res, 200, t);
+      return send(200, t);
     }
     app.route('POST', `/api/${base}/:id/schedules`, save);
     app.route('PUT', `/api/${base}/:id/schedules/:sid`, save);
-    app.route('DELETE', `/api/${base}/:id/schedules/:sid`, (req, res, c) => {
+    app.route('DELETE', `/api/${base}/:id/schedules/:sid`, (req, c) => {
       const t = find(c.params.id);
-      if (!t) return send(res, 404, { error: 'Not found.' });
+      if (!t) return send(404, { error: 'Not found.' });
       t.schedules = (t.schedules || []).filter(s => s.id !== c.params.sid);
       changed(t); app.save();
-      return send(res, 200, t);
+      return send(200, t);
     });
   },
 };

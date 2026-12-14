@@ -6,3 +6,8 @@ node_modules/
 
 # test data from the example apps
 examples/*/data/
+
+# Cloudflare: made by cloudflare/build.js on every deploy
+dist/
+cloudflare/version.js
+.wrangler/

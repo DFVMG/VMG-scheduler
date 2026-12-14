@@ -57,6 +57,41 @@ var load = K.load = function () {
     hooks.loaded.forEach(function (fn) { fn(S); });
   });
 };
+// K.upload(base, file, query, onProgress(0..1)) → Promise of the server's answer.
+// Small files go in one request; big ones in 50 MB pieces (Cloudflare takes at most 100 MB per request).
+// The server side is app.uploads(base, …) in kit/core/app.js.
+K.upload = function (base, file, query, onProgress) {
+  var type = file.type || 'application/octet-stream', SINGLE = 90 * 1024 * 1024;
+  var q = Object.keys(query || {}).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(query[k]); }).join('&');
+  var addr = function (path, more) { var all = [q, more].filter(Boolean).join('&'); return base + path + (all ? '?' + all : ''); };
+  var tell = onProgress || function () {};
+  function send(method, url, body, ctype, done0, share) {
+    return new Promise(function (resolve, reject) {
+      var x = new XMLHttpRequest();
+      x.open(method, url); x.setRequestHeader('Content-Type', ctype);
+      x.upload.onprogress = function (e) { if (e.lengthComputable) tell(done0 + (e.loaded / e.total) * share); };
+      x.onload = function () {
+        var j = null; try { j = JSON.parse(x.responseText); } catch (e) {}
+        if (x.status >= 200 && x.status < 300) return resolve(j);
+        reject(new Error((j && j.error) || (x.status === 413 ? 'That file is too big.' : 'Upload failed')));
+      };
+      x.onerror = function () { reject(new Error('Upload failed. Check the internet connection and try again.')); };
+      x.send(body);
+    });
+  }
+  if (file.size <= SINGLE) return send('POST', addr(''), file, type, 0, 1);
+  return send('POST', addr('/start', 'type=' + encodeURIComponent(type) + '&size=' + file.size), '', 'text/plain', 0, 0).then(function (s) {
+    var parts = [], count = Math.ceil(file.size / s.partSize), n = 0;
+    var who = 'uploadId=' + encodeURIComponent(s.uploadId) + '&file=' + encodeURIComponent(s.file);
+    function next() {
+      if (n >= count) return send('POST', addr('/finish', who + '&type=' + encodeURIComponent(type)), JSON.stringify({ parts: parts }), 'application/json', 1, 0);
+      var piece = file.slice(n * s.partSize, (n + 1) * s.partSize), num = n + 1;
+      return send('PUT', base + '/part?' + who + '&n=' + num, piece, 'application/octet-stream', n / count, 1 / count)
+        .then(function (r) { parts.push({ partNumber: r.partNumber, etag: r.etag }); n++; return next(); });
+    }
+    return next();
+  });
+};
 K.refresh = function () { return load().then(render).catch(function (e) { if (S.me) fail(e); }); };
 
 // ---------- icons (modules add their own with Object.assign(Kit.I, {...})) ----------
@@ -168,13 +203,15 @@ window.addEventListener('hashchange', function () { if (S.me) { hooks.leave.forE
 K.start = function (cfg) {
   Object.assign(K.cfg, cfg || {});
   // If new files were unzipped while the old app was still running, the server is out of date: say so plainly.
-  fetch('/api/version', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { if (j.version !== K.cfg.version) showRestart(); }).catch(function () {});
+  fetch('/api/version', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { if (j.version !== K.cfg.version) showRestart(j.platform); }).catch(function () {});
   load().then(render).catch(function () { K.renderLogin(); });
 };
-function showRestart() {
+function showRestart(platform) {
   if (document.getElementById('restartBar')) return;
   var d = document.createElement('div'); d.id = 'restartBar'; d.setAttribute('role', 'alert');
-  d.innerHTML = K.cfg.restartHtml || '<b>Restart needed:</b> ' + esc(K.cfg.name) + ' was updated while it was running. Close the window running it, then start it again.';
+  // Online (Cloudflare) a new version is live for everyone at once: refreshing the page is enough.
+  if (platform === 'cloudflare') d.innerHTML = '<b>A new version is ready.</b> Refresh this page to use it.';
+  else d.innerHTML = K.cfg.restartHtml || '<b>Restart needed:</b> ' + esc(K.cfg.name) + ' was updated while it was running. Close the window running it, then start it again.';
   document.body.insertBefore(d, document.body.firstChild);
 }
 })();

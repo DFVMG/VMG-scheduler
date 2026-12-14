@@ -50,5 +50,24 @@ K.renderLogin = function (msg) {
     api('POST', '/api/login', { email: f.e.value, password: f.p.value }).then(function () { return K.load(); }).then(function () { if (location.hash === '#/logout' || !location.hash) location.hash = '#/' + K.cfg.home; K.render(); })
       .catch(function (err) { $('#lerr').textContent = err.message; });
   };
+  // A brand-new copy with no accounts yet (on Cloudflare): the first visitor creates the main admin.
+  api('GET', '/api/setup').then(function (r) { if (r && r.needed && $('#login')) renderSetup(); }).catch(function () {});
 };
+function renderSetup() {
+  var form = $('#login'); form.id = 'setup';
+  form.innerHTML = '<h2 style="margin:0">Welcome! Create the main admin account</h2>' +
+    '<p class="muted" style="margin:0">This is a new copy of ' + esc(K.cfg.name) + '. The account you create here can add everyone else.</p>' +
+    '<label class="f">Your name<input type="text" name="n" required autocomplete="name"></label>' +
+    '<label class="f">Email<input type="email" name="e" required autocomplete="username"></label>' +
+    '<label class="f">Password (at least 10 characters)<input type="password" name="p" required minlength="10" autocomplete="new-password"></label>' +
+    '<label class="f">Password again<input type="password" name="p2" required minlength="10" autocomplete="new-password"></label>' +
+    '<p id="lerr" style="color:#991b1b;margin:0;font-weight:700"></p><button class="b big" type="submit">CREATE ACCOUNT</button>';
+  form.onsubmit = function (e) {
+    e.preventDefault(); var f = e.target;
+    if (f.p.value !== f.p2.value) { $('#lerr').textContent = 'The two passwords don’t match.'; return; }
+    api('POST', '/api/setup', { name: f.n.value, email: f.e.value, password: f.p.value }).then(function () { return K.load(); })
+      .then(function () { location.hash = '#/' + K.cfg.home; K.render(); })
+      .catch(function (err) { $('#lerr').textContent = err.message; });
+  };
+}
 })();

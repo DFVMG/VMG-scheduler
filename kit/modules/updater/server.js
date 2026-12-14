@@ -43,6 +43,7 @@ function untar(buf) {
 
 module.exports = {
   name: 'updater',
+  platforms: ['node'],   // on Cloudflare, new versions arrive from GitHub by themselves
   needs: ['users'],
   untar, VERSION_RE,
   setup(app, o = {}) {
@@ -67,7 +68,7 @@ module.exports = {
     let rolledBack = null;
     try { rolledBack = JSON.parse(fs.readFileSync(path.join(app.dataDir, 'update-rolled-back.json'), 'utf8')); } catch {}
     app.state(user => (rolledBack && app.can(user, 'Administrator') ? { updateRolledBack: rolledBack } : {}));
-    app.route('POST', '/api/update/dismiss', (req, res) => { rolledBack = null; try { fs.unlinkSync(path.join(app.dataDir, 'update-rolled-back.json')); } catch {} send(res, 200, { ok: true }); }, { role: 'Administrator' });
+    app.route('POST', '/api/update/dismiss', (req) => { rolledBack = null; try { fs.unlinkSync(path.join(app.dataDir, 'update-rolled-back.json')); } catch {} return send(200, { ok: true }); }, { role: 'Administrator' });
 
     // What's on GitHub, and what changed since this copy was installed.
     async function latest() {
@@ -101,27 +102,27 @@ module.exports = {
     }
     app.state(user => (app.can(user, 'Administrator') ? { update: known } : {}));
     // ?fresh=1 (sent when a page is opened or refreshed) checks GitHub now, unless it was checked in the last 30 seconds.
-    app.route('GET', '/api/update/status', async (req, res, c) => {
+    app.route('GET', '/api/update/status', async (req, c) => {
       const stale = !known.checked || Date.now() - Date.parse(known.checked) > 30000;
       if (repo && c.url.searchParams.get('fresh') === '1' && stale) await check().catch(() => {});
-      send(res, 200, known);
+      return send(200, known);
     }, { role: 'Administrator' });
 
-    app.route('GET', '/api/update', async (req, res) => {
+    app.route('GET', '/api/update', async (req) => {
       try {
         const l = await check();
-        return send(res, 200, { current: app.version, latest: l.version, available: known.available, changes: l.changes.slice(0, 10), supervised: !!process.env.KIT_SUPERVISED });
+        return send(200, { current: app.version, latest: l.version, available: known.available, changes: l.changes.slice(0, 10), supervised: !!process.env.KIT_SUPERVISED });
       } catch (e) {
-        return send(res, 502, { error: /fetch failed|ENOTFOUND|EAI_AGAIN|ECONN/.test(String(e.cause || e.message)) ? 'Couldn’t reach GitHub. Check this computer’s internet connection and try again.' : e.message });
+        return send(502, { error: /fetch failed|ENOTFOUND|EAI_AGAIN|ECONN/.test(String(e.cause || e.message)) ? 'Couldn’t reach GitHub. Check this computer’s internet connection and try again.' : e.message });
       }
     }, { role: 'Administrator' });
 
-    app.route('POST', '/api/update', async (req, res) => {
-      if (busy) return send(res, 409, { error: 'An update is already running.' });
+    app.route('POST', '/api/update', async (req) => {
+      if (busy) return send(409, { error: 'An update is already running.' });
       busy = true;
       try {
         const l = await latest();
-        if (!l.version || !newer(l.version, app.version)) { busy = false; return send(res, 200, { installed: false, current: app.version }); }
+        if (!l.version || !newer(l.version, app.version)) { busy = false; return send(200, { installed: false, current: app.version }); }
         for (const need of ['server.js', 'public/index.html', 'kit/core/server.js', 'kit/core/supervise.js']) if (!l.files[need]) throw new Error('That version is missing ' + need + ', so it wasn’t installed.');
 
         // 1. Write the new files next to the app, in a folder of their own.
@@ -148,13 +149,13 @@ module.exports = {
         const prev = readState(); delete prev.previous;
         fs.writeFileSync(stateFile, JSON.stringify({ sha: l.sha, version: l.version, from: app.version, installed: new Date().toISOString(), previous: prev }, null, 2));
         const supervised = !!process.env.KIT_SUPERVISED;
-        send(res, 200, { installed: true, version: l.version, restarting: supervised });
         console.log('\nUpdated to ' + l.version + (supervised ? '. Restarting…' : '. Close this window and start the app again to finish.') + '\n');
         // Started through supervise.js: stop, and it starts the new version.
-        if (supervised) setTimeout(() => process.exit(75), 500);
+        if (supervised) setTimeout(() => { try { app.flush(); } catch {} process.exit(75); }, 500);
+        return send(200, { installed: true, version: l.version, restarting: supervised });
       } catch (e) {
         busy = false;
-        return send(res, 502, { error: /fetch failed|ENOTFOUND|EAI_AGAIN|ECONN/.test(String(e.cause || e.message)) ? 'Couldn’t reach GitHub. Check this computer’s internet connection and try again.' : 'The update wasn’t installed: ' + e.message });
+        return send(502, { error: /fetch failed|ENOTFOUND|EAI_AGAIN|ECONN/.test(String(e.cause || e.message)) ? 'Couldn’t reach GitHub. Check this computer’s internet connection and try again.' : 'The update wasn’t installed: ' + e.message });
       }
     }, { role: 'Administrator' });
   },
