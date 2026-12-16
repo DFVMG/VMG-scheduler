@@ -9,13 +9,12 @@ compatibility_flags = ["nodejs_compat"]
 [[d1_databases]]
 binding = "DB"
 database_name = "vmg-signage"
-database_id = "PASTE-THE-D1-DATABASE-ID-HERE"
+database_id = "65323da5-e7dd-482f-a279-395da85dea9c"
 
-# Uploaded clips, photos and logos. Turned on once R2 is switched on in VMG Signage and the
-# bucket "vmg-signage-files" exists (until then the app runs, but can't take uploads).
-# [[r2_buckets]]
-# binding = "FILES"
-# bucket_name = "vmg-signage-files"
+# Uploaded clips, photos and logos
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "vmg-signage-files"
 
 [vars]
 PLAYER_POLL = "30"            # seconds between sign check-ins
