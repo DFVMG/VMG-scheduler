@@ -57,13 +57,16 @@ function limited(stream, max, onSize) {
   }));
 }
 
-// platform: { kind, files, store, addresses(req), servePublic(req, path) } (see server.js / cloudflare.js)
+// platform: { kind, files, store, addresses(req), servePublic(req, path), stateless } (see server.js / pages.js)
+// A "stateless" platform (Cloudflare Pages) starts every request fresh: it calls app.begin() before
+// app.handle(req) and app.end() after, and the data is read from and written to its store each time.
 function createCore(opts, platform) {
   const cookie = opts.cookie || 'kit_session';
   const SESSION_MS = 1000 * 60 * 60 * 12;
-  const routes = [], stateParts = [], listeners = {}, loaded = [];
-  const sessions = new Map(); // sha256(cookie token) -> { userId, expires }
-  let saveTimer = null, lazyTimer = null, sessTimer = null;
+  const routes = [], stateParts = [], listeners = {}, loaded = [], defaultList = [];
+  const sessions = new Map(); // sha256(cookie token) -> { userId, expires }   (kept in memory unless stateless)
+  const stateless = !!platform.stateless, store = platform.store;
+  let saveTimer = null, lazyTimer = null, sessTimer = null, dirty = false;
 
   const app = {
     name: opts.name || 'App', version: opts.version || '1', platform: platform.kind,
@@ -72,14 +75,24 @@ function createCore(opts, platform) {
     db: null,
     // Save the data soon. { lazy: true } waits up to a few minutes, for small things like "last seen".
     save(o = {}) {
+      if (stateless) { dirty = true; return; }   // written once, at the end of the request
       if (o.lazy) { if (!lazyTimer && !saveTimer) lazyTimer = setTimeout(() => { lazyTimer = null; app.save(); }, o.wait || 5 * 60 * 1000); return; }
       clearTimeout(lazyTimer); lazyTimer = null;
       clearTimeout(saveTimer);
       saveTimer = setTimeout(() => { saveTimer = null; platform.store.saveDb(app.db); }, 50);
     },
-    flush() { clearTimeout(saveTimer); clearTimeout(lazyTimer); saveTimer = lazyTimer = null; return platform.store.saveDb(app.db); },
+    flush() { clearTimeout(saveTimer); clearTimeout(lazyTimer); saveTimer = lazyTimer = null; dirty = false; return platform.store.saveDb(app.db); },
+    // Small often-changing values (like when a sign last checked in), kept apart from the main data
+    // so they don't rewrite it each time. app.mark(key, value, minGapMs) / app.marks[key]
+    marks: {},
+    mark(key, value, gap = 0) {
+      const old = app.marks[key];
+      app.marks[key] = value;
+      if (stateless) { if (!old || !gap || Date.parse(value) - Date.parse(old) >= gap) return store.putMark(key, value); return; }
+      app.db.marks = app.marks; app.save({ lazy: true });
+    },
     // A module fills in the parts of the data file it owns, for new and older files alike.
-    defaults(fields) { for (const [k, v] of Object.entries(fields)) if (app.db[k] === undefined) { app.db[k] = typeof v === 'function' ? v() : v; app.save(); } },
+    defaults(fields) { defaultList.push(fields); fill(fields); },
     can(user, role) { return !!user && ROLE_RANK[user.role] >= ROLE_RANK[role || 'Contributor']; },
     // route(method, '/api/things/:id', handler(req, c) -> Response, { auth: 'public' | 'user', role: 'Administrator' })
     route(method, pattern, handler, o = {}) {
@@ -101,16 +114,16 @@ function createCore(opts, platform) {
     // ---------- sign-ins (kept by a scrambled form of the cookie, never the cookie itself) ----------
     async startSession(user) {
       const tok = id(24);
-      sessions.set(await sha256(tok), { userId: user.id, expires: Date.now() + SESSION_MS }); saveSessions();
+      await sess.set(await sha256(tok), { userId: user.id, expires: Date.now() + SESSION_MS });
       return `${cookie}=${tok}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${SESSION_MS / 1000}` + (platform.secure ? '; Secure' : '');
     },
-    async endSession(req) { const m = tokenOf(req); if (m) { sessions.delete(await sha256(m)); saveSessions(); } return `${cookie}=; Path=/; Max-Age=0`; },
-    endSessionsFor(userId) { for (const [k, s] of sessions) if (s.userId === userId) sessions.delete(k); saveSessions(); },
+    async endSession(req) { const m = tokenOf(req); if (m) await sess.del(await sha256(m)); return `${cookie}=; Path=/; Max-Age=0`; },
+    endSessionsFor(userId) { return sess.delUser(userId); },
     async getUser(req) {
       const tok = tokenOf(req); if (!tok) return null;
-      const k = await sha256(tok), s = sessions.get(k);
-      if (!s || s.expires < Date.now()) { if (s) { sessions.delete(k); saveSessions(); } return null; }
-      if (s.expires - Date.now() < SESSION_MS - 30 * 60 * 1000) { s.expires = Date.now() + SESSION_MS; saveSessions(); }  // stays signed in while in use
+      const k = await sha256(tok), s = await sess.get(k);
+      if (!s || s.expires < Date.now()) { if (s) await sess.del(k); return null; }
+      if (s.expires - Date.now() < SESSION_MS - 30 * 60 * 1000) { s.expires = Date.now() + SESSION_MS; await sess.set(k, s); }  // stays signed in while in use
       return (app.db.users || []).find(u => u.id === s.userId) || null;
     },
     publicUser: u => ({ id: u.id, name: u.name, email: u.email, role: u.role, created: u.created }),
@@ -190,19 +203,32 @@ function createCore(opts, platform) {
     },
   };
   function tokenOf(req) { const m = new RegExp('(?:^|;\\s*)' + cookie + '=([a-f0-9]+)').exec(req.headers.get('cookie') || ''); return m && m[1]; }
+  function fill(fields) { for (const [k, v] of Object.entries(fields)) if (app.db[k] === undefined) { app.db[k] = typeof v === 'function' ? v() : v; app.save(); } }
   function saveSessions() { clearTimeout(sessTimer); sessTimer = setTimeout(() => { platform.store.saveSessions(Object.fromEntries(sessions)); }, 200); }
+  // Sign-ins: in memory (saved now and then) on a Mac/PC; one stored row each on a stateless platform.
+  const sess = stateless ? {
+    get: k => store.getSession(k), set: (k, v) => store.putSession(k, v), del: k => store.deleteSession(k), delUser: u => store.deleteSessionsFor(u),
+  } : {
+    get: k => sessions.get(k), set: (k, v) => { sessions.set(k, v); saveSessions(); }, del: k => { sessions.delete(k); saveSessions(); },
+    delUser: u => { for (const [k, s] of sessions) if (s.userId === u) sessions.delete(k); saveSessions(); },
+  };
 
-  // Load what was saved. A platform calls this once before answering requests.
+  // Load what was saved. A platform calls this once before answering requests
+  // (a stateless platform makes a fresh app for every request, and calls app.end() after it).
   app.start = async function () {
     const saved = await platform.store.loadDb();
     app.isNew = !saved;
     app.db = saved || { version: 1 };
-    for (const [k, v] of Object.entries((await platform.store.loadSessions()) || {})) if (v.expires > Date.now()) sessions.set(k, v);
+    if (!stateless) for (const [k, v] of Object.entries((await platform.store.loadSessions()) || {})) if (v.expires > Date.now()) sessions.set(k, v);
+    app.marks = stateless ? await store.loadMarks() : (app.db.marks || {});
+    dirty = false;
     if (app.isNew && opts.seed) opts.seed(app);
     if (opts.setup) await opts.setup(app);
-    app.save();
+    if (!stateless || app.isNew) app.save();
     return app;
   };
+  // Stateless platforms: write the data after the request, if anything changed it.
+  app.end = async function () { if (dirty) { dirty = false; await store.saveDb(app.db); } };
 
   // ---------- built-in routes ----------
   app.route('GET', '/api/version', () => send(200, { version: app.version, platform: platform.kind }), { auth: 'public' });

@@ -10,7 +10,7 @@ const vmg = require('./kit/apps/vmg-scheduler');
 
 const app = kit.createApp({
   name: 'VMG Scheduler',
-  version: '2026-12-14.1',
+  version: '2026-12-16.1',
   root: __dirname,
   // The Mac app keeps its data in the user's Library folder (VMG_DATA); otherwise it sits next to this file.
   dataDir: process.env.VMG_DATA || path.join(__dirname, 'data'),

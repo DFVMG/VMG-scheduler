@@ -41,8 +41,12 @@ async function setup(app, o = {}) {
   // ---------- what the admin pages get ----------
   const POLL = o.playerPoll || 10;
   app.state(() => {
-    const onlineCutoff = Date.now() - Math.max(90, POLL * 3) * 1000;
-    return { playerPoll: POLL, signs: app.db.signs.map(s => ({ ...s, online: !!(s.lastSeen && Date.parse(s.lastSeen) > onlineCutoff) })) };
+    // Online = checked in within the last few check-ins (the check-in time is only recorded once a minute online).
+    const onlineCutoff = Date.now() - (Math.max(90, POLL * 3) + 60) * 1000;
+    return { playerPoll: POLL, signs: app.db.signs.map(s => {
+      const seen = app.marks['seen:' + s.id] || s.lastSeen || null;
+      return { ...s, lastSeen: seen, online: !!(seen && Date.parse(seen) > onlineCutoff) };
+    }) };
   });
 
   // ---------- players ----------
@@ -59,10 +63,10 @@ async function setup(app, o = {}) {
   const byToken = tok => app.db.signs.find(s => s.token === tok);
   app.route('GET', /^\/player\/([a-f0-9]{24})$/, (req, c) => (byToken(c.match[1]) ? app.servePublic(req, 'player.html') : send(404, 'Unknown sign')), { auth: 'public' });
   app.route('GET', /^\/(player\.js|player-sw\.js)$/, (req, c) => app.servePublic(req, c.match[1]), { auth: 'public' });
-  app.route('GET', /^\/api\/player\/([a-f0-9]{24})$/, (req, c) => {
+  app.route('GET', /^\/api\/player\/([a-f0-9]{24})$/, async (req, c) => {
     const sign = byToken(c.match[1]);
     if (!sign) return send(404, { error: 'Unknown sign' });
-    sign.lastSeen = now(); app.save({ lazy: true });   // "online" doesn't need saving on every check-in
+    await app.mark('seen:' + sign.id, now(), 60 * 1000);   // kept apart from the main data; written at most once a minute online
     return send(200, { name: sign.name, orientation: sign.orientation, width: sign.width, height: sign.height, version: app.db.syncVersion + ':' + (sign.rev || 0), poll: POLL, items: activeItems(sign) });
   }, { auth: 'public' });
 

@@ -1,4 +1,5 @@
-// Prepares the Cloudflare edition. wrangler.toml runs this before every deploy.
+// Prepares the Cloudflare Pages edition. Pages runs this before every deploy (Build command: node cloudflare/build.js,
+// Build output directory: dist).
 //   dist/          the browser files (Workers Static Assets): public/ at /app/, the kit's browser files at /kit/,
 //                  and the sign player at the top (/player.js, /player-sw.js)
 //   cloudflare/version.js   the version number, read from server.js (the one place it's kept)
@@ -25,4 +26,6 @@ for (const f of ['player.js', 'player-sw.js']) if (fs.existsSync(path.join(root,
 fs.rmSync(path.join(dist, 'kit', 'modules', 'updater'), { recursive: true, force: true });
 const index = path.join(dist, 'app', 'index.html');
 fs.writeFileSync(index, fs.readFileSync(index, 'utf8').replace(/\s*<(script|link)[^>]*\/kit\/modules\/updater\/[^>]*>(<\/script>)?/g, ''));
-console.log(`Built VMG Scheduler ${version} for Cloudflare.`);
+// Which addresses go to the app (functions/[[path]].js); everything else is a plain file.
+fs.writeFileSync(path.join(dist, '_routes.json'), JSON.stringify({ version: 1, include: ['/', '/api/*', '/media/*', '/player/*'], exclude: [] }, null, 2));
+console.log(`Built VMG Scheduler ${version} for Cloudflare Pages.`);
