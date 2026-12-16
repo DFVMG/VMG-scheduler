@@ -11,10 +11,11 @@ binding = "DB"
 database_name = "vmg-signage"
 database_id = "65323da5-e7dd-482f-a279-395da85dea9c"
 
-# Uploaded clips, photos and logos
-[[r2_buckets]]
-binding = "FILES"
-bucket_name = "vmg-signage-files"
+# Uploaded clips, photos and logos. Switched off until the bucket "vmg-signage-files" exists in
+# VMG Signage (until then the app runs, but can't take uploads). To switch on, remove the # from the 3 lines.
+# [[r2_buckets]]
+# binding = "FILES"
+# bucket_name = "vmg-signage-files"
 
 [vars]
 PLAYER_POLL = "30"            # seconds between sign check-ins
